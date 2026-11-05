@@ -106,6 +106,7 @@ if [ "$UNINSTALL" = 1 ]; then
   rm -f "$HOME/.copilot/hooks/agent-voice-notify.json"
   rm -f "$HOME/.omp/agent/hooks/post/agent-voice-notify.ts"
   rm -f "$HOME/.config/opencode/plugins/agent-voice-notify.js"
+  rm -f "$HOME/.pi/agent/extensions/agent-voice-notify.ts"
   rm -f "$WRAPPER"
   echo "WSL hooks removed"
   exit 0
@@ -204,6 +205,51 @@ export default function agentVoiceNotify(pi) {
 }
 EOF
   echo "omp      installed  ~/.omp/agent/hooks/post/agent-voice-notify.ts"
+  installed=$((installed + 1))
+fi
+
+if want_agent pi && [ -d "$HOME/.pi/agent" ]; then
+  mkdir -p "$HOME/.pi/agent/extensions"
+  cat > "$HOME/.pi/agent/extensions/agent-voice-notify.ts" <<EOF
+let lastMessage = "";
+
+export default function agentVoiceNotify(pi) {
+  pi.on("turn_end", async (event) => {
+    const content = event?.message?.content;
+    if (Array.isArray(content)) {
+      lastMessage = content
+        .filter((part) => part?.type === "text" && part.text)
+        .map((part) => part.text)
+        .join("\\n");
+    } else if (typeof event?.message === "string") {
+      lastMessage = event.message;
+    }
+  });
+
+  pi.on("agent_settled", async (event, ctx) => {
+    try {
+      const distro = process.env.WSL_DISTRO_NAME || "";
+      const sessionId = ctx?.sessionManager?.getSessionId?.() || "";
+      await fetch(\`http://127.0.0.1:$PORT/api/event?agent=pi&distro=\${encodeURIComponent(distro)}\`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        signal: AbortSignal.timeout(1200),
+        body: JSON.stringify({
+          payload: {
+            hook_event_name: "agent_settled",
+            session_id: sessionId,
+            cwd: ctx?.cwd,
+            last_assistant_message: lastMessage,
+          },
+        }),
+      });
+    } catch {
+      // Notification delivery must never affect the agent turn.
+    }
+  });
+}
+EOF
+  echo "pi       installed  ~/.pi/agent/extensions/agent-voice-notify.ts"
   installed=$((installed + 1))
 fi
 

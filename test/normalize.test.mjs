@@ -3,7 +3,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
-import { normalizeHookEvent } from "../src/normalize.mjs";
+import { normalizeHookEvent, readTurnStart } from "../src/normalize.mjs";
 
 function tempProject() {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "avn-project-"));
@@ -83,6 +83,21 @@ test("copilot agentStop falls back to the transcript tail", () => {
   });
   assert.equal(event.message, "完成了迁移脚本。");
   assert.equal(event.project, path.basename(root));
+});
+
+test("turn duration starts at the matching task_started, not the session start", () => {
+  const root = tempProject();
+  const transcript = path.join(root, "rollout.jsonl");
+  const sessionStart = Date.parse("2026-01-01T00:00:00Z");
+  const turnStart = Date.parse("2026-01-01T00:05:00Z");
+  fs.writeFileSync(
+    transcript,
+    `${JSON.stringify({ timestamp: new Date(sessionStart).toISOString(), type: "session_meta" })}\n` +
+      `${JSON.stringify({ timestamp: new Date(sessionStart + 1000).toISOString(), type: "event_msg", payload: { type: "task_started", turn_attribution: { turn_id: "other" } } })}\n` +
+      `${JSON.stringify({ timestamp: new Date(turnStart).toISOString(), type: "event_msg", payload: { type: "task_started", turn_attribution: { turn_id: "turn-1" } } })}\n` +
+      `${JSON.stringify({ timestamp: new Date(turnStart + 3000).toISOString(), type: "event_msg", payload: { type: "task_complete", last_agent_message: "完成。" } })}\n`,
+  );
+  assert.equal(readTurnStart(transcript, "", "turn-1"), turnStart);
 });
 
 test("omp session_stop is treated as a completed turn", () => {

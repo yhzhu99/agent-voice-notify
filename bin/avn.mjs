@@ -161,6 +161,11 @@ async function installCommand(values) {
   for (const result of results) {
     const state = result.installed ? "installed" : result.skipped ? "skipped" : "failed";
     process.stdout.write(`${String(result.agent || result.scope || "adapter").padEnd(10)} ${state}  ${result.file || ""}${result.note ? `  ${result.note}` : ""}\n`);
+    if (result.output) {
+      for (const line of String(result.output).split(/\r?\n/u).filter(Boolean)) {
+        process.stdout.write(`  ${line}\n`);
+      }
+    }
     if (result.error) process.stdout.write(`  ${result.error}\n`);
   }
 
