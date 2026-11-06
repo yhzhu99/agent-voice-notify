@@ -5,9 +5,9 @@ Desktop app for local voice notifications when coding agents finish a turn. The 
 ## What it does
 
 - Runs in the tray / menu bar and keeps a settings window backed by the local web console.
-- Receives turn-end events from Codex, Claude, Gemini, Copilot, OMP, OpenCode, Pi and Antigravity on Windows and inside WSL.
+- Receives turn-end events from Magpie Hooks. The app is the notification sink; Magpie owns the per-agent hook files.
 - Deduplicates and coalesces events, then asks DeepSeek `deepseek-flash` for a short Chinese summary.
-- Speaks the result through Edge TTS, with Windows SAPI / macOS `say` as the offline fallback.
+- Speaks the result through Edge TTS, with Windows SAPI / macOS `say` as the offline fallback, to the system default audio output. Bluetooth speakers are routed by the OS; there is no XiaoAI-specific integration.
 - Plays audio through MyGo's pure-Go audio package; no `ffplay` or external player.
 - Stores config and history under `~/.agent-voice-notify/`.
 
@@ -40,20 +40,17 @@ Double-click `avn.exe`. It starts the daemon in-process, opens the WebView conso
 
 Autostart is registered through MyGo's login item (`HKCU\Software\Microsoft\Windows\CurrentVersion\Run` on Windows). The tray menu can turn it off.
 
-## Hooks
+## Hooks / Magpie
 
-`avn.exe install` writes:
+Magpie owns hook installation. Add a Hook in Magpie:
 
-- Codex `~/.codex/hooks.json` (`Stop`)
-- Claude `~/.claude/settings.json` (`Stop`)
-- Gemini `~/.gemini/settings.json` (`AfterAgent`)
-- Copilot `~/.copilot/hooks/agent-voice-notify.json` (`agentStop`)
-- OMP `~/.omp/agent/hooks/post/agent-voice-notify.ts` (`session_stop`)
-- Each WSL distro: `~/.local/bin/avn` wrapper plus per-agent hooks for Codex, Claude, Gemini, Copilot, OMP, Antigravity, Pi and OpenCode
+- **何时运行**: 一轮结束时
+- **命令**: `"C:\Users\yhzhu\Documents\GitHubProjects\agent-voice-notify\goapp\avn.exe" hook --agent auto --url http://127.0.0.1:38472`
+- **Agent**: Codex and Claude Code on Windows are supported today. Magpie cannot yet write WSL, Zed, DeepSeek Harness, omp or ZCode hooks.
 
-Codex still needs a one-time `/hooks` approval after the hook file changes.
+Codex requires one `/hooks` approval after Magpie writes the hook. The app's CLI reads the hook JSON from stdin, resolves the agent from the payload, and posts to `/api/event`.
 
-The WSL extensions post to the same local HTTP endpoint and do not depend on Node.
+`avn.exe uninstall` removes every hook this app installed, including the WSL wrapper. It does not remove Magpie's own hook entries.
 
 ## macOS
 

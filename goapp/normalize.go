@@ -392,7 +392,7 @@ func Normalize(agent string, root map[string]any, distro, cwd, eventOverride str
 	transcript := firstString(payload, "transcript_path", "transcriptPath", "transcript")
 
 	rawMessage := ""
-	for _, key := range []string{"last_assistant_message", "lastAssistantMessage", "assistant_message", "prompt_response", "response", "message", "text"} {
+	for _, key := range []string{"last_assistant_message", "lastAssistantMessage", "last_message", "lastMessage", "assistant_message", "prompt_response", "response", "message", "text", "output"} {
 		if v, ok := payload[key]; ok {
 			if s := textFromNode(v); strings.TrimSpace(s) != "" {
 				rawMessage = strings.TrimSpace(s)
@@ -430,17 +430,17 @@ func Normalize(agent string, root map[string]any, distro, cwd, eventOverride str
 	}
 
 	return Event{
-		TS:         time.Now().UnixMilli(),
-		Agent:      agent,
-		Distro:     distro,
-		Project:    projectName(cwdValue, distro, loadConfig().ProjectAliases),
-		Kind:       kind,
-		State:      state,
-		SessionID:  sessionID,
-		TurnID:     turnID,
+		TS:          time.Now().UnixMilli(),
+		Agent:       agent,
+		Distro:      distro,
+		Project:     projectName(cwdValue, distro, loadConfig().ProjectAliases),
+		Kind:        kind,
+		State:       state,
+		SessionID:   sessionID,
+		TurnID:      turnID,
 		Message:     message,
 		UserMessage: truncate(userMessage, 1000),
 		Excerpt:     excerpt,
-		DurationMs: duration,
+		DurationMs:  duration,
 	}, ""
 }

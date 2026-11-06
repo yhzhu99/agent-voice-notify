@@ -14,28 +14,31 @@ body{margin:0;background:var(--bg);color:var(--ink);font:12px/1.35 "Segoe UI",sy
 .pill{font-size:11px;color:var(--muted);border:1px solid var(--line);padding:3px 8px;border-radius:0;background:#f8fafb}
 .pill.warn{color:var(--warn);border-color:#f0d9b5;background:#fff8ef}
 .spacer{flex:1}
-.board{height:calc(100% - 46px);padding:8px;display:grid;grid-template-columns:1.02fr .98fr;grid-template-rows:212px 232px minmax(0,1fr);gap:8px;min-height:0}
+.board{height:calc(100% - 46px);padding:8px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-rows:320px minmax(0,1fr);gap:8px;min-height:0}
 .tile{background:var(--tile);border:1px solid var(--line);box-shadow:var(--shadow);min-width:0;min-height:0;overflow:hidden;display:flex;flex-direction:column;border-radius:0}
 .tile>h2{font-size:12px;line-height:34px;margin:0;padding:0 12px;font-weight:600;letter-spacing:.4px;text-transform:uppercase;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:8px}
-.tile>.body{padding:10px 12px;min-height:0;overflow:auto;flex:1}
+.tile>.body{padding:10px 12px;min-height:0;min-width:0;overflow-y:auto;overflow-x:hidden;flex:1}
 .accent{background:var(--accent);border-color:var(--accent);color:#fff}
 .accent>h2{border-color:rgba(255,255,255,.25);color:#fff}
 .accent .muted,.accent label{color:rgba(255,255,255,.82)}
 .accent input[type=range]{accent-color:#fff}
 .notify{grid-column:1;grid-row:1}
-.summary{grid-column:1;grid-row:2}
-.hooks{grid-column:2;grid-row:1 / span 2}
-.recent{grid-column:1 / span 2;grid-row:3}
-.row{display:flex;align-items:center;gap:8px}
+.summary{grid-column:2;grid-row:1}
+.recent{grid-column:1 / span 2;grid-row:2}
+.row{display:flex;align-items:center;gap:8px;min-width:0}
 .row+.row{margin-top:6px}
-.grid2{display:grid;grid-template-columns:1fr 1fr;gap:6px 10px}
+.row input[type=range]{flex:1;width:auto;min-width:0}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:6px 10px;width:100%;min-width:0}
+.summary .grid2{grid-template-columns:minmax(0,1fr)}
+.grid2>*{min-width:0}
 .field{display:flex;flex-direction:column;gap:3px;min-width:0}
 .field.full{grid-column:1 / span 2}
 label{font-size:11px;color:var(--muted)}
-input[type=text],input[type=password],select{height:27px;border:1px solid var(--line);background:#fff;color:var(--ink);padding:0 7px;font:12px "Segoe UI",system-ui,sans-serif;border-radius:0;min-width:0;width:100%}
+input[type=text],input[type=password],select{height:27px;border:1px solid var(--line);background:#fff;color:var(--ink);padding:0 7px;font:12px "Segoe UI",system-ui,sans-serif;border-radius:0;min-width:0;max-width:100%;width:100%}
 .accent input[type=text]{background:rgba(255,255,255,.14);border-color:rgba(255,255,255,.35);color:#fff}
 .accent input[type=text]::placeholder{color:rgba(255,255,255,.6)}
 input[type=range]{width:100%;height:18px;accent-color:var(--accent)}
+textarea{width:100%;box-sizing:border-box;border:1px solid var(--line);background:#f8fafb;color:var(--ink);font:10px/1.35 Consolas,monospace;padding:6px;resize:none;border-radius:0}
 .accent input[type=range]{accent-color:#fff}
 .val{font-variant-numeric:tabular-nums;color:inherit;opacity:.85;font-size:11px}
 button{height:27px;border:1px solid var(--line);background:#fff;color:var(--ink);padding:0 10px;font:12px "Segoe UI",system-ui,sans-serif;cursor:pointer;border-radius:0}
@@ -57,6 +60,7 @@ button.primary:hover{background:var(--accent2)}
 .note{font-size:10px;color:var(--muted);margin-top:4px}
 .distro{font-size:10px;color:var(--muted);margin:2px 0 0;text-transform:none}
 .hooks .foot{margin-top:auto;padding-top:8px;border-top:1px solid var(--line);display:flex;gap:8px;align-items:center}
+.hooks textarea,.hooks button,.hooks label,.hooks .note{max-width:100%;min-width:0}
 .events{list-style:none;margin:0;padding:0}
 .events li{display:grid;grid-template-columns:54px 92px 1fr;gap:8px;align-items:baseline;padding:3px 0;border-bottom:1px solid #edf0f2;font-size:11px}
 .events li:last-child{border-bottom:0}
@@ -87,7 +91,7 @@ button.primary:hover{background:var(--accent2)}
       </div>
       <div class="row"><label style="width:34px">音量</label><input id="volume" type="range" min="0" max="100" step="1"><span id="volumeV" class="val" style="width:34px;text-align:right"></span></div>
       <div class="row"><label style="width:34px">语速</label><input id="rate" type="range" min="0.5" max="2" step="0.1"><span id="rateV" class="val" style="width:42px;text-align:right"></span></div>
-      <div class="row" style="margin-top:7px"><input id="testText" type="text" placeholder="试听文本，留空用默认"></div>
+      <div class="row" style="margin-top:7px"><input id="testText" type="text" size="1" placeholder="试听文本，留空用默认"></div>
       <div class="row" style="margin-top:6px">
         <button id="test" class="primary">试听</button>
         <button id="pause30">暂停 30 分钟</button>
@@ -99,27 +103,14 @@ button.primary:hover{background:var(--accent2)}
   <section class="tile summary">
     <h2>播报与摘要</h2>
     <div class="body">
-      <div class="grid2">
+      <div class="grid2" style="grid-template-columns:minmax(0,1fr)">
         <div class="field"><label>详略</label><select id="verbosity"></select></div>
         <div class="field"><label>触发</label><select id="trigger"></select></div>
         <div class="field"><label>摘要</label><select id="summaryMode"></select></div>
-        <div class="field"><label>模型</label><input id="model" type="text" placeholder="deepseek-flash"></div>
-        <div class="field full"><label>API Key</label><input id="apiKey" type="text" placeholder="sk-..."></div>
+        <div class="field"><label>模型</label><input id="model" type="text" size="1" placeholder="deepseek-flash"></div>
+        <div class="field full"><label>API Key</label><input id="apiKey" type="text" size="1" placeholder="sk-..."></div>
       </div>
       <div class="note">摘要只读取最后一条回复或 transcript 工作记录，不会复述你的 prompt。</div>
-    </div>
-  </section>
-
-  <section class="tile hooks">
-    <h2>Hooks</h2>
-    <div class="body" style="display:flex;flex-direction:column;min-height:0">
-      <div id="hookCount" class="note" style="margin:0 0 6px">—</div>
-      <div class="hookcols">
-        <div class="hookcol"><h3>Windows</h3><div id="winHooks"></div></div>
-        <div class="hookcol"><h3>WSL</h3><div id="wslHooks"></div></div>
-      </div>
-      <div id="codexNote" class="note"></div>
-      <div class="foot"><button id="installHooks" class="primary">安装 / 修复 Hooks</button><span id="hookMsg" class="note" style="margin:0"></span></div>
     </div>
   </section>
 
@@ -171,27 +162,6 @@ function applyConfig(c) {
   $("paused").style.display = c.pausedUntil && c.pausedUntil > Date.now() ? "" : "none";
 }
 
-function renderHooks(agents) {
-  const win = agents.filter(a => !String(a.agent).startsWith("wsl"));
-  const wsl = agents.filter(a => String(a.agent).startsWith("wsl"));
-  const count = (list) => list.filter(a => a.installed).length;
-  $("hookCount").textContent = `Windows ${count(win)} · WSL ${count(wsl)}`;
-  const line = (a) => {
-    const cls = a.installed ? "dot" : "dot off";
-    return `<div class="hookline" title="${esc(a.note || "")}"><span class="${cls}"></span><span>${esc(a.label || a.agent)}</span><span style="color:#687078">${a.installed ? "已安装" : "未安装"}</span>${a.note && !String(a.agent).startsWith("wsl") ? `<span class="dot warn" style="margin-left:auto"></span>` : ""}</div>`;
-  };
-  $("winHooks").innerHTML = win.length ? win.map(line).join("") : `<div class="empty">未检测到</div>`;
-  let html = "";
-  let last = "";
-  for (const a of wsl) {
-    if (a.note !== last) { html += `<div class="distro">WSL ${esc(a.note || "")}</div>`; last = a.note; }
-    html += line(a);
-  }
-  $("wslHooks").innerHTML = html || `<div class="empty">未检测到 WSL</div>`;
-  const hasCodex = wsl.some(a => String(a.agent).includes(":codex"));
-  $("codexNote").textContent = hasCodex ? "Codex 首次安装后需在 WSL 内运行 /hooks 批准。" : "";
-}
-
 function renderEvents(events) {
   const list = $("events");
   list.innerHTML = events.map(e => {
@@ -209,7 +179,6 @@ async function loadStatus() {
     $("updated").textContent = new Date().toLocaleTimeString("zh-CN", {hour12:false});
     if (s.config && !cfg) applyConfig(s.config);
     else if (s.config) $("paused").style.display = s.config.pausedUntil > Date.now() ? "" : "none";
-    renderHooks(s.agents || []);
   } catch (e) { setStatus("连接失败", true); }
 }
 
@@ -235,7 +204,6 @@ async function init() {
   $("test").onclick = async () => { const text = $("testText").value; await fetch("/api/test", {method:"POST", headers:{"content-type":"application/json"}, body:JSON.stringify({text})}); setStatus("已试听"); };
   $("pause30").onclick = async () => { await fetch("/api/pause", {method:"POST", headers:{"content-type":"application/json"}, body:JSON.stringify({minutes:30})}); $("paused").style.display=""; };
   $("resume").onclick = async () => { await fetch("/api/pause", {method:"POST", headers:{"content-type":"application/json"}, body:JSON.stringify({minutes:0})}); $("paused").style.display="none"; };
-  $("installHooks").onclick = async () => { $("hookMsg").textContent = "安装中…"; try { const r = await (await fetch("/api/hooks/install", {method:"POST"})).json(); renderHooks(r.agents || []); $("hookMsg").textContent = r.ok ? "已安装" : "失败"; } catch { $("hookMsg").textContent = "失败"; } };
   statusTimer = setInterval(loadStatus, 10000);
   setInterval(loadEvents, 5000);
 }

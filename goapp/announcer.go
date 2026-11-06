@@ -144,7 +144,7 @@ var agentLabels = map[string]string{
 	"agy": "Antigravity", "claude": "Claude", "codex": "Codex",
 	"commandcode": "CommandCode", "copilot": "Copilot", "devin": "Devin",
 	"droid": "Droid", "dsh": "DSH", "gemini": "Gemini", "grok": "Grok",
-	"kimi": "Kimi", "omp": "OMP", "opencode": "OpenCode", "pi": "Pi",
+	"kimi": "Kimi", "magpie": "Magpie", "omp": "OMP", "opencode": "OpenCode", "pi": "Pi",
 	"zcode": "ZCode", "zed": "Zed",
 }
 

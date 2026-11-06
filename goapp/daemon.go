@@ -8,6 +8,7 @@ import (
 	"net"
 	"net/http"
 	"os"
+	"strings"
 	"sync"
 	"time"
 )
@@ -66,13 +67,13 @@ func (d *Daemon) Stop() {
 
 func (d *Daemon) handle(w http.ResponseWriter, r *http.Request) {
 	switch {
-	case r.Method == http.MethodGet && (r.URL.Path == "/" || r.URL.Path == "/index.html"):
+	case r.Method == http.MethodGet && (r.URL.Path == "/" || r.URL.Path == "/index.html" || strings.HasPrefix(r.URL.Path, "/ui/")):
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
 		w.Header().Set("Cache-Control", "no-store")
 		_, _ = w.Write(webIndex)
-	case r.Method == http.MethodPost && r.URL.Path == "/api/hooks/install":
-		agents := InstallHooks()
-		writeJSON(w, 200, map[string]any{"ok": true, "agents": agents})
+	case r.Method == http.MethodPost && r.URL.Path == "/api/hooks/uninstall":
+		UninstallHooks()
+		writeJSON(w, 200, map[string]any{"ok": true})
 	case r.Method == http.MethodGet && r.URL.Path == "/health":
 		writeJSON(w, 200, map[string]any{"ok": true, "pid": os.Getpid(), "uptime": time.Now().UnixMilli() - d.startedAt})
 	case r.Method == http.MethodGet && r.URL.Path == "/api/status":
@@ -122,7 +123,6 @@ func (d *Daemon) status(w http.ResponseWriter) {
 		"queue":  map[string]any{"size": d.tts.QueueLen()},
 		"tts":    d.tts.Status(),
 		"recent": last,
-		"agents": HookStatuses(),
 	})
 }
 

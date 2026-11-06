@@ -4,6 +4,7 @@ import (
 	_ "embed"
 	"encoding/json"
 	"fmt"
+	"hash/fnv"
 	"io"
 	"log"
 	"net/http"
@@ -48,7 +49,6 @@ type appState struct {
 	win          *mygo.Window
 	tray         *mygo.Tray
 	web          *mygo.WebView
-	hooks        []HookStatus
 	ui           uiSettings
 	logger       *log.Logger
 	quitting     bool
@@ -171,13 +171,6 @@ func (a *appState) pause(minutes float64) {
 	a.invalidate()
 }
 
-func (a *appState) setHooks(hooks []HookStatus) {
-	a.mu.Lock()
-	a.hooks = hooks
-	a.mu.Unlock()
-	a.invalidate()
-}
-
 func (a *appState) show() {
 	if a.win == nil {
 		return
@@ -274,7 +267,10 @@ func (a *appState) start() {
 		Hidden:    hidden,
 		Content:   ui.View(a.view),
 	})
-	if web, err := a.win.NewWebView(mygo.WebViewOptions{URL: "http://127.0.0.1:38472/"}); err == nil {
+	webHash := fnv.New32a()
+	_, _ = webHash.Write(webIndex)
+	webURL := fmt.Sprintf("http://127.0.0.1:38472/ui/%08x", webHash.Sum32())
+	if web, err := a.win.NewWebView(mygo.WebViewOptions{URL: webURL}); err == nil {
 		a.web = web
 		a.win.Invalidate()
 	} else {
@@ -319,24 +315,10 @@ func (a *appState) start() {
 			_ = mygo.App.SetOpenAtLogin(true)
 		}
 	}
-	installOMP()
-	a.hooks = HookStatuses()
-	if !anyHookInstalled(a.hooks) {
-		a.hooks = InstallHooks()
-	}
 	a.createTray()
 	if !hidden {
 		a.win.Show()
 	}
-}
-
-func anyHookInstalled(hooks []HookStatus) bool {
-	for _, hook := range hooks {
-		if hook.Installed {
-			return true
-		}
-	}
-	return false
 }
 
 func (a *appState) createTray() {
@@ -440,6 +422,21 @@ func runHook(args []string) {
 			payload = map[string]any{"message": string(data), "hook_event_name": event}
 		}
 	}
+	meta := payload
+	if nested, ok := payload["payload"].(map[string]any); ok {
+		meta = nested
+	}
+	if agent == "" || agent == "auto" || agent == "magpie" {
+		if detected := firstString(meta, "agent", "agent_name", "agentName", "harness", "source", "cli"); detected != "" {
+			agent = detected
+		}
+	}
+	if agent == "" || agent == "auto" {
+		agent = "magpie"
+	}
+	if cwd == "" {
+		cwd, _ = os.Getwd()
+	}
 	body, _ := json.Marshal(map[string]any{
 		"payload": payload,
 		"cwd":     cwd,
@@ -473,17 +470,6 @@ func runStatus() {
 	fmt.Println()
 }
 
-func runInstall() {
-	for _, hook := range InstallHooks() {
-		state := "未安装"
-		if hook.Installed {
-			state = "已安装"
-		}
-		fmt.Printf("%-8s %s  %s", hook.Label, state, hook.Note)
-		fmt.Println()
-	}
-}
-
 func main() {
 	if len(os.Args) > 1 {
 		switch os.Args[1] {
@@ -491,7 +477,7 @@ func main() {
 			runHook(os.Args[2:])
 			return
 		case "install":
-			runInstall()
+			fmt.Println("hooks are managed by Magpie; use `avn.exe uninstall` to remove legacy hooks")
 			return
 		case "uninstall":
 			UninstallHooks()

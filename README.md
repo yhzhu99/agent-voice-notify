@@ -1,13 +1,13 @@
 # Agent Voice Notify
 
-Go/MyGo desktop app with an embedded WebView console: when a coding agent finishes a turn, it speaks the agent, project and a short Chinese summary through the default audio device. One Go binary per platform; no Node runtime, no terminal window, no cgo.
+Go/MyGo desktop app with an embedded WebView console: when a coding agent finishes a turn, it speaks the agent, project and a short Chinese summary through the system default audio output. Bluetooth speakers, including a Xiaomi speaker, are ordinary default outputs: Windows routes audio there when connected, with no XiaoAI-specific integration. One Go binary per platform; no Node runtime, no terminal window, no cgo.
 
 ## Run
 
 - **Windows**: build once, then double-click `goapp\avn.exe`. It is a Windows GUI-subsystem binary, so there is no console window and closing any terminal does not stop it. It lives in the tray and registers itself for login startup.
 - **macOS**: unsigned builds are in `goapp\dist\Agent-Voice-Notify-macos-*-unsigned.tar.gz`. They are not signed or notarized; allow them in System Settings or right-click → Open.
 
-The window shows a compact Metro-style console served locally by the daemon: notification on/off, volume, speech rate (1.0x–2.0x, default 1.5x), verbosity, trigger, DeepSeek summary settings (API key visible), per-agent hook status, and recent announcements. The same page is available at `http://127.0.0.1:38472/`.
+The window shows a compact Metro-style console served locally by the daemon: notification on/off, volume, speech rate (1.0x–2.0x, default 1.5x), verbosity, trigger, DeepSeek summary settings (API key visible), and recent announcements. The same page is available at `http://127.0.0.1:38472/`.
 
 ## Build
 
@@ -26,11 +26,19 @@ Details: [`goapp/README.md`](goapp/README.md).
 .\scripts\update.ps1
 ```
 
-It stops `avn.exe` (the build cannot overwrite a running exe), rebuilds, and starts it again. The autostart entry and hook command path do not change, so no reinstall is needed. If hook files were removed, use the app's **安装 / 修复 Hooks** button and approve `/hooks` in Codex once.
+It stops `avn.exe` (the build cannot overwrite a running exe), rebuilds, and starts it again. The autostart entry and the Magpie hook command path do not change.
 
-## Hooks
+## Hooks / Magpie
 
-The installer writes all detected Windows hooks (Codex, Claude, Gemini, Copilot, OMP) and, for each WSL distro, a `~/.local/bin/avn` wrapper plus per-agent hooks for Codex, Claude, Gemini, Copilot, OMP, Antigravity, Pi and OpenCode. Codex invalidates hook trust after `hooks.json` changes: open Codex, run `/hooks`, approve the entries, then restart. The app's Hooks tile shows this warning until approval. WSL Codex needs the same approval once inside WSL.
+Hooks are owned by Magpie; this app only receives the JSON that a Magpie Hook sends. Add one in Magpie under Hooks:
+
+- **何时运行**: 一轮结束时
+- **命令**: `"C:\Users\yhzhu\Documents\GitHubProjects\agent-voice-notify\goapp\avn.exe" hook --agent auto --url http://127.0.0.1:38472`
+- **Agent**: currently Magpie can write Codex and Claude Code on Windows. It cannot yet write WSL, Zed, DeepSeek Harness, omp or ZCode.
+
+The hook is configured as `voice-notify` for Codex and Claude Code. Codex will only run it after review in `/hooks`.
+
+The app no longer installs hooks. Existing per-agent hooks from older versions for the agents Magpie cannot write (WSL, Gemini, Copilot, OMP, etc.) remain active until removed. Run `goapp\avn.exe uninstall` to remove every hook this app installed, including the WSL wrapper.
 
 ## Summary and TTS
 
