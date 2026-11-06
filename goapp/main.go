@@ -312,7 +312,9 @@ func (a *appState) start() {
 	})
 
 	if runtime.GOOS == "windows" {
-		_ = exec.Command("reg", "delete", `HKCU\Software\Microsoft\Windows\CurrentVersion\Run`, "/v", "AgentVoiceNotify", "/f").Run()
+		cmd := exec.Command("reg", "delete", `HKCU\Software\Microsoft\Windows\CurrentVersion\Run`, "/v", "AgentVoiceNotify", "/f")
+		hideWindow(cmd)
+		_ = cmd.Run()
 		if !mygo.App.OpenAtLogin() {
 			_ = mygo.App.SetOpenAtLogin(true)
 		}

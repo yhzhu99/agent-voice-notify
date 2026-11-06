@@ -9,7 +9,15 @@ import (
 	"path/filepath"
 	"runtime"
 	"strings"
+	"sync"
+	"time"
 )
+
+func hiddenCommand(name string, args ...string) *exec.Cmd {
+	cmd := exec.Command(name, args...)
+	hideWindow(cmd)
+	return cmd
+}
 
 type HookStatus struct {
 	Agent     string `json:"agent"`
@@ -176,7 +184,7 @@ func installWSL() {
 		_ = os.MkdirAll(filepath.Dir(wrapperWin), 0o755)
 		script := fmt.Sprintf("#!/bin/sh\nexec %q \"$@\" --distro \"${WSL_DISTRO_NAME:-}\" --cwd \"$PWD\"\n", exe)
 		_ = os.WriteFile(wrapperWin, []byte(script), 0o755)
-		_ = exec.Command("wsl.exe", "-d", distro, "-e", "chmod", "+x", wrapper).Run()
+		_ = hiddenCommand("wsl.exe", "-d", distro, "-e", "chmod", "+x", wrapper).Run()
 
 		has := func(rel string) bool {
 			_, err := os.Stat(wslPath(distro, home, rel))
@@ -219,7 +227,7 @@ func installWSL() {
 }
 
 func wslHome(distro string) string {
-	out, err := exec.Command("wsl.exe", "-d", distro, "-e", "sh", "-lc", `printf %s "$HOME"`).Output()
+	out, err := hiddenCommand("wsl.exe", "-d", distro, "-e", "sh", "-lc", `printf %s "$HOME"`).Output()
 	if err != nil {
 		return ""
 	}
@@ -378,7 +386,7 @@ func wslDistros() []string {
 	if runtime.GOOS != "windows" {
 		return nil
 	}
-	out, err := exec.Command("wsl.exe", "-l", "-q").Output()
+	out, err := hiddenCommand("wsl.exe", "-l", "-q").Output()
 	if err != nil {
 		return nil
 	}
@@ -394,15 +402,35 @@ func wslDistros() []string {
 	return distros
 }
 
+var wslCache struct {
+	mu       sync.Mutex
+	at       time.Time
+	statuses []HookStatus
+}
+
 func wslStatuses() []HookStatus {
 	if runtime.GOOS != "windows" {
 		return nil
+	}
+	wslCache.mu.Lock()
+	defer wslCache.mu.Unlock()
+	if !wslCache.at.IsZero() && time.Since(wslCache.at) < time.Minute {
+		return append([]HookStatus(nil), wslCache.statuses...)
 	}
 	var statuses []HookStatus
 	for _, distro := range wslDistros() {
 		statuses = append(statuses, wslAgentStatuses(distro)...)
 	}
-	return statuses
+	wslCache.at = time.Now()
+	wslCache.statuses = statuses
+	return append([]HookStatus(nil), statuses...)
+}
+
+func invalidateWSLStatus() {
+	wslCache.mu.Lock()
+	wslCache.at = time.Time{}
+	wslCache.statuses = nil
+	wslCache.mu.Unlock()
 }
 
 func wslAgentStatuses(distro string) []HookStatus {
@@ -427,7 +455,7 @@ check agy "$HOME/.gemini/config" agy "$HOME/.gemini/config/hooks.json"
 check opencode "$HOME/.config/opencode" opencode "$HOME/.config/opencode/plugins/agent-voice-notify.js"
 check pi "$HOME/.pi" pi "$HOME/.pi/agent/extensions/agent-voice-notify.ts"`
 
-	out, err := exec.Command("wsl.exe", "-d", distro, "-e", "sh", "-lc", script).Output()
+	out, err := hiddenCommand("wsl.exe", "-d", distro, "-e", "sh", "-lc", script).Output()
 	if err != nil {
 		return []HookStatus{{Agent: "wsl:" + distro, Label: "WSL", File: "~/.local/bin/avn", Note: distro, Installed: false}}
 	}
@@ -549,6 +577,7 @@ func InstallHooks() []HookStatus {
 	_ = writeJSONMap(homePath(".copilot", "hooks", "agent-voice-notify.json"), data)
 	installOMP()
 	installWSL()
+	invalidateWSLStatus()
 	return HookStatuses()
 }
 
@@ -589,6 +618,7 @@ func UninstallHooks() {
 	removeJSONHook(homePath(".gemini", "settings.json"), "AfterAgent")
 	_ = os.Remove(homePath(".copilot", "hooks", "agent-voice-notify.json"))
 	if runtime.GOOS == "windows" {
-		_ = exec.Command("wsl.exe", "-e", "bash", "-lc", `rm -f "$HOME/.local/bin/avn"`).Run()
+		_ = hiddenCommand("wsl.exe", "-e", "bash", "-lc", `rm -f "$HOME/.local/bin/avn"`).Run()
 	}
+	invalidateWSLStatus()
 }
