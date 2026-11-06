@@ -16,14 +16,13 @@ flowchart LR
   G --> I[ffplay → 默认音频设备]
   H --> I
   C --> J[Web 控制台 / SSE / 历史]
-  C --> K[MCP: notify / status / pause]
   W[WSL hooks] -->|mirrored localhost| C
 ```
 
-- **hook** 负责“这一轮结束了”这个事实，比让模型自己调用 MCP 工具可靠。
+- **hook** 负责“这一轮结束了”这个事实，比等模型主动调用工具可靠。
 - **daemon** 负责降噪：同一轮只播一次、3 秒内多个事件合并、子 agent 不播、可设静默时段。
 - **Web 控制台** 只放日常调整：开关、音量、语速、详略、触发条件、历史。
-- **magpie** 只负责把 `/mcp` 工具下发给所有 agent；它不能写 hooks，所以 hook 由本项目的安装器负责。
+- **不依赖 magpie**：hook 由本工具自己的安装器写入。magpie 只能下发 MCP/skills/instructions，不能安装 hook。
 
 ## 快速开始
 
@@ -139,16 +138,6 @@ Windows 与 WSL 都适用；WSL 里没有安装的 agent 会被自动跳过。
 ```powershell
 node bin\avn.mjs install --no-wsl
 ```
-
-## MCP（可选）
-
-daemon 在 `/mcp` 暴露三个工具：`notify`、`status`、`pause`（另有 `resume`）。用 magpie 下发给所有 agent：
-
-```powershell
-magpie library mcp add agent-voice-notify http://127.0.0.1:38472/mcp
-```
-
-> magpie 的 library 只能下发 MCP，不能下发 hooks；自动播报仍然依赖上面的 hook 安装器。
 
 ## 管理
 

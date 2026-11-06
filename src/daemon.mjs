@@ -275,22 +275,6 @@ export function startDaemon({ port, host } = {}) {
         return sendJson(response, 200, { ok: true, pausedUntil: updated.pausedUntil });
       }
 
-      if (method === "POST" && url.pathname === "/mcp") {
-        try {
-          const { handleMcpRequest } = await import("./mcp.mjs");
-          return await handleMcpRequest(request, response, {
-            getConfig: () => config,
-            updateConfig,
-            queue,
-            store,
-            tts,
-            status: () => ({ queue: { size: queue.size }, tts: tts.status() }),
-          });
-        } catch (error) {
-          return sendJson(response, 500, { ok: false, error: error.message });
-        }
-      }
-
       if (method === "GET") {
         const relative = url.pathname === "/" ? "index.html" : url.pathname.replace(/^\/+/u, "");
         const file = path.resolve(WEB_DIR, relative);

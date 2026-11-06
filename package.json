@@ -16,7 +16,6 @@
     "install-hooks": "node bin/avn.mjs install"
   },
   "dependencies": {
-    "@modelcontextprotocol/sdk": "^1.32.2",
     "msedge-tts": "^2.1.1"
   }
 }
