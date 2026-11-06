@@ -122,11 +122,11 @@ function renderHooks() {
   const items = state.status?.agents || [];
   const installed = items.filter((item) => item.installed);
   const warnings = items.filter((item) => item.note);
-  const summary = [
-    `${installed.length} 个已安装`,
-    ...warnings.map((item) => `${item.label || item.agent || item.scope} · ${item.note}`),
-  ];
-  $("hooks-summary").textContent = summary.join(" · ");
+  $("hooks-summary").textContent = `${installed.length} 个已安装`;
+
+  const warning = $("hooks-warning");
+  warning.textContent = warnings.map((item) => `${item.label || item.agent || item.scope} · ${item.note}`).join(" · ");
+  warning.hidden = warnings.length === 0;
 
   const list = $("hooks-list");
   list.textContent = "";
@@ -135,7 +135,7 @@ function renderHooks() {
     const pill = document.createElement("span");
     pill.className = `pill ${item.installed ? (item.note ? "warn" : "ok") : "err"}`;
     const label = item.label || item.agent || item.scope;
-    pill.textContent = item.installed ? `${label}${item.note ? ` · ${item.note}` : ""}` : `${label} 未安装`;
+    pill.textContent = item.installed ? label : `${label} 未安装`;
     list.append(pill);
   }
 }
