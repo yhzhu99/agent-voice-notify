@@ -315,6 +315,11 @@ func (a *appState) start() {
 			_ = mygo.App.SetOpenAtLogin(true)
 		}
 	}
+	statuses := HookStatuses()
+	if !allHooksInstalled(statuses) {
+		statuses = InstallHooks()
+	}
+	_ = statuses
 	a.createTray()
 	if !hidden {
 		a.win.Show()
@@ -351,6 +356,18 @@ func (a *appState) createTray() {
 	if runtime.GOOS == "darwin" {
 		mygo.App.SetActivationPolicy(mygo.ActivationPolicyAccessory)
 	}
+}
+
+func allHooksInstalled(hooks []HookStatus) bool {
+	if len(hooks) == 0 {
+		return false
+	}
+	for _, hook := range hooks {
+		if !hook.Installed {
+			return false
+		}
+	}
+	return true
 }
 
 func runApp() {
@@ -477,7 +494,13 @@ func main() {
 			runHook(os.Args[2:])
 			return
 		case "install":
-			fmt.Println("hooks are managed by Magpie; use `avn.exe uninstall` to remove legacy hooks")
+			for _, hook := range InstallHooks() {
+				state := "未安装"
+				if hook.Installed {
+					state = "已安装"
+				}
+				fmt.Printf("%-8s %s  %s\n", hook.Label, state, hook.Note)
+			}
 			return
 		case "uninstall":
 			UninstallHooks()

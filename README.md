@@ -28,21 +28,18 @@ Details: [`goapp/README.md`](goapp/README.md).
 
 It stops `avn.exe` (the build cannot overwrite a running exe), rebuilds, and starts it again. The autostart entry and the Magpie hook command path do not change.
 
-## Hooks / Magpie
+## Hooks
 
-Hooks are owned by Magpie; this app only receives the JSON that a Magpie Hook sends. Add one in Magpie under Hooks:
+The app owns the hooks; Magpie is not used. On startup it checks every supported hook and runs a repair install if any is missing. `goapp\avn.exe install` forces the repair and prints all statuses.
 
-- **何时运行**: 一轮结束时
-- **命令**: `"C:\Users\yhzhu\Documents\GitHubProjects\agent-voice-notify\goapp\avn.exe" hook --agent auto --url http://127.0.0.1:38472`
-- **Agent**: currently Magpie can write Codex and Claude Code on Windows. It cannot yet write WSL, Zed, DeepSeek Harness, omp or ZCode.
+- Windows: Codex, Claude, Gemini, Copilot, OMP
+- WSL: `~/.local/bin/avn` wrapper plus Codex, Claude, Gemini, Copilot, OMP, Antigravity, Pi and OpenCode per distro
 
-The hook is configured as `voice-notify` for Codex and Claude Code. Codex will only run it after review in `/hooks`.
-
-The app no longer installs hooks. Existing per-agent hooks from older versions for the agents Magpie cannot write (WSL, Gemini, Copilot, OMP, etc.) remain active until removed. Run `goapp\avn.exe uninstall` to remove every hook this app installed, including the WSL wrapper.
+Codex invalidates hook trust after `hooks.json` changes: open Codex, run `/hooks`, approve the entries, then restart. The app is the single hook owner, so there is no second Magpie Hook to keep in sync. `goapp\avn.exe uninstall` removes the app-installed hooks.
 
 ## Summary and TTS
 
-- DeepSeek `deepseek-flash` generates a ≤36-character summary. The prompt explicitly requires Simplified Chinese even when the work log is English.
+- DeepSeek `deepseek-flash` generates a ≤90-character summary. The prompt explicitly requires Simplified Chinese even when the work log is English.
 - The API key is stored locally in `%USERPROFILE%\.agent-voice-notify\config.json` and is shown in the settings window.
 - Edge TTS is primary; Windows SAPI or macOS `say` is the offline fallback. Audio plays through MyGo's pure-Go audio package.
 

@@ -10,3 +10,5 @@ goapp/avn-debug.exe
 goapp/*.png
 goapp/*.log
 goapp/dist/
+
+*.exe~

@@ -69,7 +69,7 @@ func defaultConfig() Config {
 			Mode:      "deepseek",
 			BaseURL:   "https://api.deepseek.com",
 			Model:     "deepseek-flash",
-			MaxChars:  36,
+			MaxChars:  90,
 			TimeoutMs: 8000,
 		},
 		Notify:         NotifyConfig{Completed: true, Blocked: true, Error: true},

@@ -40,17 +40,14 @@ Double-click `avn.exe`. It starts the daemon in-process, opens the WebView conso
 
 Autostart is registered through MyGo's login item (`HKCU\Software\Microsoft\Windows\CurrentVersion\Run` on Windows). The tray menu can turn it off.
 
-## Hooks / Magpie
+## Hooks
 
-Magpie owns hook installation. Add a Hook in Magpie:
+The app owns and repairs its hooks. On startup it checks all supported hooks and installs any that are missing; `avn.exe install` forces a repair.
 
-- **何时运行**: 一轮结束时
-- **命令**: `"C:\Users\yhzhu\Documents\GitHubProjects\agent-voice-notify\goapp\avn.exe" hook --agent auto --url http://127.0.0.1:38472`
-- **Agent**: Codex and Claude Code on Windows are supported today. Magpie cannot yet write WSL, Zed, DeepSeek Harness, omp or ZCode hooks.
+- Windows: Codex, Claude, Gemini, Copilot, OMP
+- WSL: `~/.local/bin/avn` wrapper plus Codex, Claude, Gemini, Copilot, OMP, Antigravity, Pi and OpenCode per distro
 
-Codex requires one `/hooks` approval after Magpie writes the hook. The app's CLI reads the hook JSON from stdin, resolves the agent from the payload, and posts to `/api/event`.
-
-`avn.exe uninstall` removes every hook this app installed, including the WSL wrapper. It does not remove Magpie's own hook entries.
+Codex requires one `/hooks` approval after the hook file changes. There is no Magpie Hook in the loop. `avn.exe uninstall` removes the app-installed hooks.
 
 ## macOS
 
