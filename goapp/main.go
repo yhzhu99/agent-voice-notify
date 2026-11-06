@@ -226,9 +226,6 @@ func (a *appState) view(c *ui.Context) {
 	// full gives a control the width left after a 24 DIP gutter on the right,
 	// independent of the window's DPI or the scroll's content width.
 	rowWidth := a.viewport - 80
-	if rowWidth > 820 {
-		rowWidth = 820
-	}
 	if rowWidth < 480 {
 		rowWidth = 480
 	}
