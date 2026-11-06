@@ -33,19 +33,13 @@ test("paused notifications are rejected", () => {
   assert.equal(decide(event, config, store, at(12)).ok, false);
 });
 
-test("agent toggles are honoured", () => {
-  const config = { ...DEFAULT_CONFIG, agents: { codex: false } };
-  assert.equal(decide(event, config, store, at(12)).reason, "agent-disabled");
-});
-
 test("long task mode filters short turns", () => {
   const config = { ...DEFAULT_CONFIG, trigger: "long_task", minDurationSec: 60 };
   assert.equal(decide({ ...event, durationMs: 10000 }, config, store, at(12)).reason, "too-short");
   assert.equal(decide({ ...event, durationMs: 90000 }, config, store, at(12)).ok, true);
 });
 
-test("subagents are skipped unless explicitly enabled", () => {
+test("subagents are always skipped", () => {
   const subagent = { ...event, kind: "subagent_end" };
   assert.equal(decide(subagent, DEFAULT_CONFIG, store, at(12)).reason, "subagent");
-  assert.equal(decide(subagent, { ...DEFAULT_CONFIG, announceSubagents: true }, store, at(12)).ok, true);
 });

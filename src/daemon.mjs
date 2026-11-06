@@ -256,6 +256,18 @@ export function startDaemon({ port, host } = {}) {
         return sendJson(response, 202, { ok: true, text });
       }
 
+      if (method === "POST" && url.pathname === "/api/shutdown") {
+        try {
+          fs.unlinkSync(PID_FILE);
+        } catch {
+          // Already gone.
+        }
+        log.info("shutdown requested by launcher");
+        sendJson(response, 200, { ok: true });
+        setTimeout(() => process.exit(0), 100);
+        return;
+      }
+
       if (method === "POST" && url.pathname === "/api/pause") {
         const body = JSON.parse((await readBody(request)) || "{}");
         const minutes = Math.max(0, Number(body.minutes) || 0);

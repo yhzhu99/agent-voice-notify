@@ -21,8 +21,8 @@ flowchart LR
 ```
 
 - **hook** 负责“这一轮结束了”这个事实，比让模型自己调用 MCP 工具可靠。
-- **daemon** 负责降噪：同一轮只播一次、3 秒内多个事件合并、子 agent 默认不播、可设静默时段。
-- **Web 控制台** 负责所有日常调整：开关、音量、语速、音色、详略、触发条件、按 agent 开关、历史。
+- **daemon** 负责降噪：同一轮只播一次、3 秒内多个事件合并、子 agent 不播、可设静默时段。
+- **Web 控制台** 只放日常调整：开关、音量、语速、详略、触发条件、历史。
 - **magpie** 只负责把 `/mcp` 工具下发给所有 agent；它不能写 hooks，所以 hook 由本项目的安装器负责。
 
 ## 快速开始
@@ -38,9 +38,24 @@ node bin\avn.mjs open
 
 1. 自动探测已安装的 agent，写入各自的 turn-end hook（幂等，可重复运行）。
 2. 在 WSL 里写一个 `~/.local/bin/avn` 包装器，并给 WSL 里检测到的 agent 装同样的 hook。
-3. 注册登录自启的计划任务 `Agent Voice Notify`，并立即启动 daemon。
+3. 编译 `agent-voice-notify.exe` 托盘启动器，写入当前用户的登录启动项，并立即启动。
 
-打开 <http://127.0.0.1:38472> 即可调整配置。
+之后**双击 `agent-voice-notify.exe`** 就会启动后台服务并打开控制台；也可以直接从托盘菜单操作。登录自启走 `HKCU\Software\Microsoft\Windows\CurrentVersion\Run`，不再使用计划任务。
+
+## 托盘与启动
+
+`agent-voice-notify.exe` 是一个约 10 KB 的 WinForms 托盘程序，源码在 `launcher/AgentVoiceNotify.cs`，由 `scripts/build-launcher.ps1` 用系统自带的 `csc.exe` 编译。
+
+托盘菜单：
+
+- 打开控制台
+- 试听
+- 暂停 30 分钟
+- 恢复播报
+- 停止服务并退出
+- 退出托盘（保留后台服务）
+
+它会每 15 秒检查一次 daemon，daemon 崩溃会自动拉起。双击托盘图标或双击 exe 都会打开控制台。
 
 ### Codex 需要批准一次
 
@@ -102,9 +117,7 @@ Windows 与 WSL 都适用；WSL 里没有安装的 agent 会被自动跳过。
 | `minDurationSec` | 长任务阈值 |
 | `coalesceMs` | 合并窗口，最小 300 ms |
 | `notify` | 完成 / 等待确认 / 出错 分别开关 |
-| `announceSubagents` | 是否播报子 agent |
 | `quietHours` | 静默时段 |
-| `agents` | 按 agent 开关，`false` 表示关闭 |
 
 ## TTS 与音频
 
@@ -149,7 +162,7 @@ node bin\avn.mjs stop
 node bin\avn.mjs uninstall
 ```
 
-`uninstall` 会移除所有 hook、WSL 包装器和登录自启任务，但保留配置与历史。
+`uninstall` 会移除所有 hook、WSL 包装器、托盘启动器和登录启动项，但保留配置与历史。
 
 ## 排障
 
@@ -160,7 +173,7 @@ node bin\avn.mjs uninstall
 | Edge 回退到 SAPI | 检查网络；日志里会有 `edge tts failed, falling back to sapi` |
 | Codex 不播 | 运行 `/hooks` 批准 `agent-voice-notify` |
 | WSL 不播 | `wsl -e ~/.local/bin/avn status`；确认 mirrored networking 或 interop 可用 |
-| 太吵 | 调低触发频率、打开静默时段、关掉子 agent，或按 agent 关闭 |
+| 太吵 | 调低触发频率或打开静默时段 |
 
 ## 隐私
 

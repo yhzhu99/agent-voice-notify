@@ -2,12 +2,65 @@
 import fs from "node:fs";
 import http from "node:http";
 import path from "node:path";
-import { spawn } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import { pathToFileURL } from "node:url";
 import { parseArgs } from "node:util";
 import { loadConfig } from "../src/config.mjs";
 import { CONFIG_FILE, HOOK_LOG_FILE, PID_FILE, ROOT, ensureHome } from "../src/paths.mjs";
-import { readJson } from "../src/util.mjs";
+import { readJson, writeJsonAtomic } from "../src/util.mjs";
+
+function stableNodePath() {
+  try {
+    return fs.realpathSync(process.execPath);
+  } catch {
+    return process.execPath;
+  }
+}
+
+function launcherPath() {
+  return path.join(ROOT, "agent-voice-notify.exe");
+}
+
+function writeLauncherConfig(port) {
+  writeJsonAtomic(path.join(ROOT, "launcher.json"), {
+    node: stableNodePath(),
+    entry: path.join(ROOT, "bin", "avn.mjs"),
+    port,
+  });
+}
+
+function buildLauncher() {
+  const exe = launcherPath();
+  const source = path.join(ROOT, "launcher", "AgentVoiceNotify.cs");
+  const script = path.join(ROOT, "scripts", "build-launcher.ps1");
+  if (!fs.existsSync(source)) return false;
+  if (fs.existsSync(exe) && fs.statSync(exe).mtimeMs >= fs.statSync(source).mtimeMs) return true;
+  const result = spawnSync(
+    "powershell.exe",
+    ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", script],
+    { stdio: "inherit", windowsHide: true },
+  );
+  return result.status === 0 && fs.existsSync(exe);
+}
+
+function removeScheduledTask() {
+  spawnSync(
+    "powershell.exe",
+    [
+      "-NoProfile",
+      "-Command",
+      "Get-ScheduledTask -TaskName 'Agent Voice Notify' -ErrorAction SilentlyContinue | ForEach-Object { Stop-ScheduledTask -TaskName $_.TaskName -ErrorAction SilentlyContinue; Unregister-ScheduledTask -TaskName $_.TaskName -Confirm:$false }",
+    ],
+    { stdio: "ignore", windowsHide: true },
+  );
+}
+
+function killLauncher() {
+  spawnSync("taskkill.exe", ["/IM", "agent-voice-notify.exe", "/F"], {
+    stdio: "ignore",
+    windowsHide: true,
+  });
+}
 
 function daemonUrl() {
   if (process.env.AVN_URL) return process.env.AVN_URL.replace(/\/+$/u, "");
@@ -169,39 +222,23 @@ async function installCommand(values) {
     if (result.error) process.stdout.write(`  ${result.error}\n`);
   }
 
-  if (!values["no-autostart"] && process.platform === "win32") {
-    const script = path.join(ROOT, "scripts", "install-autostart.ps1");
-    const entry = path.join(ROOT, "bin", "avn.mjs");
-    let stableNode = process.execPath;
-    try {
-      stableNode = fs.realpathSync(process.execPath);
-    } catch {
-      // Keep the original path.
+  if (process.platform === "win32") {
+    if (values["dry-run"]) return;
+    writeLauncherConfig(port);
+    if (!buildLauncher()) {
+      process.stderr.write("launcher build failed; autostart not installed\n");
+      return;
     }
-    await new Promise((resolve) => {
-      const child = spawn(
-        "powershell.exe",
-        [
-          "-NoProfile",
-          "-ExecutionPolicy",
-          "Bypass",
-          "-File",
-          script,
-          "-Port",
-          String(port),
-          "-Node",
-          stableNode,
-          "-Entry",
-          entry,
-        ],
-        { stdio: "inherit", windowsHide: true },
-      );
-      child.on("close", resolve);
-      child.on("error", (error) => {
-        process.stderr.write(`autostart failed: ${error.message}\n`);
-        resolve();
-      });
-    });
+    if (values["no-autostart"]) return;
+
+    removeScheduledTask();
+    killLauncher();
+    await stopCommand();
+    const exe = launcherPath();
+    spawnSync(exe, ["--install-autostart"], { stdio: "ignore", windowsHide: true });
+    const child = spawn(exe, ["--startup"], { detached: true, stdio: "ignore", windowsHide: true });
+    child.unref();
+    process.stdout.write("tray launcher installed: double-click agent-voice-notify.exe to open the console\n");
   }
 }
 
@@ -213,19 +250,18 @@ async function uninstallCommand(values) {
   }
 
   if (process.platform === "win32") {
-    await new Promise((resolve) => {
-      const child = spawn(
-        "powershell.exe",
-        ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", path.join(ROOT, "scripts", "uninstall-autostart.ps1")],
-        { stdio: "inherit", windowsHide: true },
-      );
-      child.on("close", resolve);
-      child.on("error", () => resolve());
-    });
+    const exe = launcherPath();
+    if (fs.existsSync(exe)) {
+      spawnSync(exe, ["--remove-autostart"], { stdio: "ignore", windowsHide: true });
+    }
+    removeScheduledTask();
+    killLauncher();
+    await stopCommand();
   }
 }
 
 async function stopCommand() {
+  if (process.platform === "win32") killLauncher();
   const text = fs.existsSync(PID_FILE) ? fs.readFileSync(PID_FILE, "utf8").trim() : "";
   const target = Number(text);
   if (!target) {

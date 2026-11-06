@@ -99,33 +99,11 @@ function renderConfig() {
   $("notify-completed").checked = config.notify?.completed !== false;
   $("notify-blocked").checked = config.notify?.blocked !== false;
   $("notify-error").checked = config.notify?.error !== false;
-  $("announceSubagents").checked = Boolean(config.announceSubagents);
   $("quiet-enabled").checked = Boolean(config.quietHours?.enabled);
   $("quiet-start").value = config.quietHours?.start || "23:00";
   $("quiet-end").value = config.quietHours?.end || "08:00";
   pausedUntil = Number(config.pausedUntil) || 0;
   renderPause();
-}
-
-function renderAgents() {
-  const grid = $("agent-grid");
-  grid.textContent = "";
-  for (const [key, label] of Object.entries(state.labels)) {
-    const enabled = state.config?.agents?.[key] !== false;
-    const wrapper = document.createElement("label");
-    wrapper.classList.toggle("on", enabled);
-    const checkbox = document.createElement("input");
-    checkbox.type = "checkbox";
-    checkbox.checked = enabled;
-    const name = document.createElement("span");
-    name.textContent = label;
-    wrapper.append(checkbox, name);
-    checkbox.addEventListener("change", () => {
-      wrapper.classList.toggle("on", checkbox.checked);
-      save(nested(["agents", key], checkbox.checked));
-    });
-    grid.append(wrapper);
-  }
 }
 
 function agentName(agent, distro) {
@@ -140,48 +118,25 @@ function stateLabel(value) {
   return "完成";
 }
 
-function renderAdapters() {
-  const body = $("adapter-table").querySelector("tbody");
-  body.textContent = "";
-  const agents = state.status?.agents || [];
-  for (const item of agents) {
-    if (item.error) {
-      const row = document.createElement("tr");
-      const scope = document.createElement("td");
-      scope.textContent = item.label || item.agent || item.scope || "—";
-      const status = document.createElement("td");
-      status.innerHTML = '<span class="pill err">错误</span>';
-      const file = document.createElement("td");
-      file.className = "mono";
-      file.textContent = item.file || "";
-      const note = document.createElement("td");
-      note.className = "muted";
-      note.textContent = item.error;
-      row.append(scope, status, file, note);
-      body.append(row);
-      continue;
-    }
+function renderHooks() {
+  const items = state.status?.agents || [];
+  const installed = items.filter((item) => item.installed);
+  const warnings = items.filter((item) => item.note);
+  const summary = [
+    `${installed.length} 个已安装`,
+    ...warnings.map((item) => `${item.label || item.agent || item.scope} · ${item.note}`),
+  ];
+  $("hooks-summary").textContent = summary.join(" · ");
 
-    const row = document.createElement("tr");
-    const scope = document.createElement("td");
-    scope.textContent = item.label || item.agent || item.scope || "—";
-
-    const status = document.createElement("td");
+  const list = $("hooks-list");
+  list.textContent = "";
+  for (const item of items) {
+    if (!item.installed && !item.note) continue;
     const pill = document.createElement("span");
-    pill.className = `pill ${item.installed ? "ok" : "err"}`;
-    pill.textContent = item.installed ? "已安装" : "未安装";
-    status.append(pill);
-
-    const file = document.createElement("td");
-    file.className = "mono";
-    file.textContent = item.file || "";
-
-    const note = document.createElement("td");
-    note.className = item.note?.includes("批准") ? "hint warn" : "muted";
-    note.textContent = item.note || "";
-
-    row.append(scope, status, file, note);
-    body.append(row);
+    pill.className = `pill ${item.installed ? (item.note ? "warn" : "ok") : "err"}`;
+    const label = item.label || item.agent || item.scope;
+    pill.textContent = item.installed ? `${label}${item.note ? ` · ${item.note}` : ""}` : `${label} 未安装`;
+    list.append(pill);
   }
 }
 
@@ -233,7 +188,7 @@ async function refreshStatus() {
     state.status = await api("/api/status");
     state.labels = state.status.labels || state.labels;
     renderStatus();
-    renderAdapters();
+    renderHooks();
   } catch (error) {
     state.status = { ok: false };
     renderStatus();
@@ -252,9 +207,8 @@ async function load() {
   state.events = events;
   state.seen = new Set(events.map((event) => event.id));
   renderConfig();
-  renderAgents();
   renderStatus();
-  renderAdapters();
+  renderHooks();
   renderHistory();
 }
 
@@ -324,7 +278,6 @@ function bindControls() {
   bind("notify-completed", ["notify", "completed"]);
   bind("notify-blocked", ["notify", "blocked"]);
   bind("notify-error", ["notify", "error"]);
-  bind("announceSubagents", ["announceSubagents"]);
   bind("quiet-enabled", ["quietHours", "enabled"]);
   bind("quiet-start", ["quietHours", "start"]);
   bind("quiet-end", ["quietHours", "end"]);

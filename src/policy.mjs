@@ -25,10 +25,7 @@ export function decide(event, config, store, now = Date.now()) {
   if (event.kind === "session_start" || event.kind === "session_end") {
     return { ok: false, reason: "session-boundary" };
   }
-  if (event.kind === "subagent_end" && !config.announceSubagents) {
-    return { ok: false, reason: "subagent" };
-  }
-  if (config.agents?.[event.agent] === false) return { ok: false, reason: "agent-disabled" };
+  if (event.kind === "subagent_end") return { ok: false, reason: "subagent" };
   if (config.notify?.[event.state] === false) return { ok: false, reason: `state-${event.state}-disabled` };
   if (inQuietHours(config, new Date(now))) return { ok: false, reason: "quiet-hours" };
 

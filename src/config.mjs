@@ -33,7 +33,6 @@ export const DEFAULT_CONFIG = Object.freeze({
   minDurationSec: 20,
   coalesceMs: 2500,
   maxChars: 120,
-  announceSubagents: false,
   notify: {
     completed: true,
     blocked: true,
@@ -44,7 +43,6 @@ export const DEFAULT_CONFIG = Object.freeze({
     start: "23:00",
     end: "08:00",
   },
-  agents: {},
   projectAliases: {},
 });
 
@@ -74,7 +72,13 @@ export function loadConfig() {
     writeJsonAtomic(CONFIG_FILE, config);
     return config;
   }
-  return mergeConfig(DEFAULT_CONFIG, existing);
+  const merged = mergeConfig(DEFAULT_CONFIG, existing);
+  const clean = {};
+  for (const key of Object.keys(DEFAULT_CONFIG)) clean[key] = merged[key];
+  if (JSON.stringify(clean) !== JSON.stringify(existing)) {
+    writeJsonAtomic(CONFIG_FILE, clean);
+  }
+  return clean;
 }
 
 export function saveConfig(config) {

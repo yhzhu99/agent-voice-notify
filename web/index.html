@@ -31,28 +31,8 @@
         <span>启用通知</span>
         <input type="checkbox" id="enabled">
       </label>
+
       <div class="field-grid">
-        <label>引擎
-          <select id="engine">
-            <option value="auto">自动（Edge 优先，SAPI 兜底）</option>
-            <option value="edge">Edge TTS</option>
-            <option value="sapi">Windows SAPI</option>
-          </select>
-        </label>
-        <label>音色
-          <input id="voice" list="voice-list" spellcheck="false" autocomplete="off">
-          <datalist id="voice-list">
-            <option value="zh-CN-XiaoxiaoNeural"></option>
-            <option value="zh-CN-XiaoyiNeural"></option>
-            <option value="zh-CN-YunxiNeural"></option>
-            <option value="zh-CN-YunjianNeural"></option>
-            <option value="zh-CN-YunyangNeural"></option>
-            <option value="zh-CN-liaoning-XiaobeiNeural"></option>
-            <option value="zh-CN-shaanxi-XiaoniNeural"></option>
-            <option value="Microsoft Huihui Desktop"></option>
-            <option value="Microsoft Yaoyao"></option>
-          </datalist>
-        </label>
         <label class="span-2">音量 <output id="volume-out">70</output>
           <input type="range" id="volume" min="0" max="100" step="1">
         </label>
@@ -60,10 +40,36 @@
           <input type="range" id="rate" min="-5" max="5" step="1">
         </label>
       </div>
+
       <div class="test-row">
         <input id="test-text" placeholder="试听文本（留空用默认）" autocomplete="off">
         <button id="test-btn" type="button">试听</button>
       </div>
+
+      <details class="advanced">
+        <summary>高级</summary>
+        <div class="field-grid">
+          <label>引擎
+            <select id="engine">
+              <option value="auto">自动（Edge 优先，SAPI 兜底）</option>
+              <option value="edge">Edge TTS</option>
+              <option value="sapi">Windows SAPI</option>
+            </select>
+          </label>
+          <label>音色
+            <input id="voice" list="voice-list" spellcheck="false" autocomplete="off">
+            <datalist id="voice-list">
+              <option value="zh-CN-XiaoxiaoNeural"></option>
+              <option value="zh-CN-XiaoyiNeural"></option>
+              <option value="zh-CN-YunxiNeural"></option>
+              <option value="zh-CN-YunjianNeural"></option>
+              <option value="zh-CN-YunyangNeural"></option>
+              <option value="Microsoft Huihui Desktop"></option>
+              <option value="Microsoft Yaoyao"></option>
+            </datalist>
+          </label>
+        </div>
+      </details>
     </section>
 
     <section class="card">
@@ -71,6 +77,7 @@
         <h2>播报</h2>
         <span class="hint">详略决定摘要长度</span>
       </div>
+
       <div class="field-grid">
         <label>详略
           <select id="verbosity">
@@ -86,49 +93,43 @@
             <option value="completion_only">仅完成 / 阻塞 / 出错</option>
           </select>
         </label>
-        <label>最短时长（秒）
-          <input type="number" id="minDurationSec" min="0" max="600" step="5">
-        </label>
-        <label>合并窗口（毫秒）
-          <input type="number" id="coalesceMs" min="300" max="30000" step="100">
-        </label>
       </div>
-      <div class="checks">
-        <label><input type="checkbox" id="notify-completed"> 完成</label>
-        <label><input type="checkbox" id="notify-blocked"> 等待确认</label>
-        <label><input type="checkbox" id="notify-error"> 出错</label>
-        <label><input type="checkbox" id="announceSubagents"> 子 agent</label>
-      </div>
-      <div class="quiet">
-        <label class="switch-row">
-          <span>静默时段</span>
-          <input type="checkbox" id="quiet-enabled">
-        </label>
-        <div class="quiet-times">
-          <input type="time" id="quiet-start">
-          <span>至</span>
-          <input type="time" id="quiet-end">
-        </div>
-      </div>
-    </section>
 
-    <section class="card">
-      <div class="card-head">
-        <h2>Agent</h2>
-        <span class="hint">关闭后该 agent 不再播报</span>
-      </div>
-      <div class="agent-grid" id="agent-grid"></div>
+      <details class="advanced">
+        <summary>高级</summary>
+        <div class="field-grid">
+          <label>最短时长（秒）
+            <input type="number" id="minDurationSec" min="0" max="600" step="5">
+          </label>
+          <label>合并窗口（毫秒）
+            <input type="number" id="coalesceMs" min="300" max="30000" step="100">
+          </label>
+        </div>
+        <div class="checks">
+          <label><input type="checkbox" id="notify-completed"> 完成</label>
+          <label><input type="checkbox" id="notify-blocked"> 等待确认</label>
+          <label><input type="checkbox" id="notify-error"> 出错</label>
+        </div>
+        <div class="quiet">
+          <label class="switch-row">
+            <span>静默时段</span>
+            <input type="checkbox" id="quiet-enabled">
+          </label>
+          <div class="quiet-times">
+            <input type="time" id="quiet-start">
+            <span>至</span>
+            <input type="time" id="quiet-end">
+          </div>
+        </div>
+      </details>
     </section>
 
     <section class="card wide">
       <div class="card-head">
-        <h2>Hook 状态</h2>
-        <span class="hint">安装器写入各 agent 的 turn-end hook</span>
+        <h2>Hooks</h2>
+        <span class="hint" id="hooks-summary">—</span>
       </div>
-      <table class="table" id="adapter-table">
-        <thead><tr><th>范围</th><th>状态</th><th>位置</th><th>备注</th></tr></thead>
-        <tbody></tbody>
-      </table>
+      <div class="pill-row" id="hooks-list"></div>
     </section>
 
     <section class="card wide">
