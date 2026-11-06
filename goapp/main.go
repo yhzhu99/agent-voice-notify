@@ -303,7 +303,7 @@ func (a *appState) view(c *ui.Context) {
 		fieldLabel("API Key")
 		keyChanged := false
 		full(func() {
-			keyChanged = ui.TextInput(c, &a.ui.summaryKey).Password().Placeholder("sk-...").Grow(1).Changed()
+			keyChanged = ui.TextInput(c, &a.ui.summaryKey).Placeholder("sk-...").Grow(1).Changed()
 		})
 		ui.Text(c, "摘要只读取最后一条回复或 transcript 工作记录，不会复述你的 prompt。").FontSize(11).TextColor(t.TextMuted)
 		if enabledChanged || volumeChanged || rateChanged || verbosityChanged || triggerChanged || summaryModeChanged || modelChanged || keyChanged {
@@ -439,6 +439,9 @@ func (a *appState) start() {
 	a.win.OnResize(func() {
 		if width, _ := a.win.ContentSize(); width > 0 {
 			a.contentWidth = width
+			if a.scale > 0 {
+				a.viewport = float32(width) / float32(a.scale)
+			}
 		}
 	})
 	mygo.App.OnBeforeQuit(func(*mygo.QuitEvent) {
