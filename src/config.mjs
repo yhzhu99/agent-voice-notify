@@ -28,6 +28,7 @@ export const DEFAULT_CONFIG = Object.freeze({
   engine: "auto",
   voice: "zh-CN-XiaoxiaoNeural",
   sapiVoice: "Microsoft Huihui Desktop",
+  macVoice: "Ting-Ting",
   verbosity: "standard",
   trigger: "every_turn",
   minDurationSec: 20,

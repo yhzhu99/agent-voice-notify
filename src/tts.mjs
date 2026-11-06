@@ -95,6 +95,22 @@ export class Tts {
     );
   }
 
+  async macSpeak(text, config) {
+    if (process.platform !== "darwin") {
+      throw new Error("say fallback is only available on macOS");
+    }
+    const voice = config.macVoice || "Ting-Ting";
+    const rate = Math.round(175 + (Number(config.rate) || 0) * 10);
+    await run("say", ["-v", voice, "-r", String(rate), text], { timeoutMs: 60000 });
+    return { engine: "say" };
+  }
+
+  async platformSpeak(text, config) {
+    if (process.platform === "win32") return this.sapiSpeak(text, config);
+    if (process.platform === "darwin") return this.macSpeak(text, config);
+    throw new Error("no local TTS fallback on this platform");
+  }
+
   async sapiSpeak(text, config) {
     if (process.platform !== "win32") {
       throw new Error("SAPI fallback is only available on Windows");
@@ -132,7 +148,7 @@ export class Tts {
     }
 
     if (engine === "sapi") {
-      const result = await this.sapiSpeak(text, config);
+      const result = await this.platformSpeak(text, config);
       this.last = { ...result, error: "", at: Date.now(), text };
       return result;
     }
@@ -146,8 +162,8 @@ export class Tts {
       this.edge = null;
       this.edgeVoice = "";
       if (engine === "edge") throw error;
-      this.logger.warn(`edge tts failed, falling back to sapi: ${error.message}`);
-      const result = await this.sapiSpeak(text, config);
+      this.logger.warn(`edge tts failed, falling back to the local voice: ${error.message}`);
+      const result = await this.platformSpeak(text, config);
       this.last = { ...result, error: error.message, at: Date.now(), text };
       return result;
     }

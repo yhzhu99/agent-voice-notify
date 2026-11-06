@@ -32,9 +32,17 @@ function writeLauncherConfig(port) {
 function buildLauncher() {
   const exe = launcherPath();
   const source = path.join(ROOT, "launcher", "AgentVoiceNotify.cs");
+  const icon = path.join(ROOT, "assets", "agent-voice-notify.ico");
   const script = path.join(ROOT, "scripts", "build-launcher.ps1");
   if (!fs.existsSync(source)) return false;
-  if (fs.existsSync(exe) && fs.statSync(exe).mtimeMs >= fs.statSync(source).mtimeMs) return true;
+  if (
+    fs.existsSync(exe)
+    && fs.existsSync(icon)
+    && fs.statSync(exe).mtimeMs >= fs.statSync(source).mtimeMs
+    && fs.statSync(exe).mtimeMs >= fs.statSync(icon).mtimeMs
+  ) {
+    return true;
+  }
   const result = spawnSync(
     "powershell.exe",
     ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", script],
@@ -208,7 +216,7 @@ async function installCommand(values) {
   const results = await installAdapters({
     agents,
     port,
-    wsl: !values["no-wsl"],
+    wsl: process.platform === "win32" && !values["no-wsl"],
     dryRun: Boolean(values["dry-run"]),
   });
   for (const result of results) {
@@ -225,26 +233,35 @@ async function installCommand(values) {
   if (process.platform === "win32") {
     if (values["dry-run"]) return;
     writeLauncherConfig(port);
-    if (!buildLauncher()) {
-      process.stderr.write("launcher build failed; autostart not installed\n");
-      return;
-    }
-    if (values["no-autostart"]) return;
+    const exe = launcherPath();
+    const start = () => {
+      const child = spawn(exe, ["--startup"], { detached: true, stdio: "ignore", windowsHide: true });
+      child.unref();
+    };
 
     removeScheduledTask();
     killLauncher();
     await stopCommand();
-    const exe = launcherPath();
+    if (!buildLauncher()) {
+      process.stderr.write("launcher build failed; restarting the previous launcher\n");
+      if (fs.existsSync(exe)) start();
+      return;
+    }
+
+    if (values["no-autostart"]) {
+      start();
+      return;
+    }
+
     spawnSync(exe, ["--install-autostart"], { stdio: "ignore", windowsHide: true });
-    const child = spawn(exe, ["--startup"], { detached: true, stdio: "ignore", windowsHide: true });
-    child.unref();
+    start();
     process.stdout.write("tray launcher installed: double-click agent-voice-notify.exe to open the console\n");
   }
 }
 
 async function uninstallCommand(values) {
   const { uninstallAdapters } = await import("../adapters/index.mjs");
-  const results = await uninstallAdapters({ wsl: !values["no-wsl"] });
+  const results = await uninstallAdapters({ wsl: process.platform === "win32" && !values["no-wsl"] });
   for (const result of results) {
     process.stdout.write(`${String(result.agent || result.scope || "adapter").padEnd(10)} ${result.removed ? "removed" : "absent"}  ${result.file || ""}\n`);
   }

@@ -8,9 +8,20 @@ const state = {
   seen: new Set(),
 };
 
+const VERBOSITY_EXAMPLES = {
+  minimal: "Codex，z1x-app，完成。",
+  standard: "Codex，z1x-app，完成。修好了登录跳转。",
+  detailed: "Codex，z1x-app，完成，用时 2 分 5 秒。修好了登录跳转，并补了回归测试。",
+};
+
 let saveTimer = null;
 let toastTimer = null;
 let pausedUntil = 0;
+
+function renderVerbosityExample() {
+  const level = $("verbosity").value;
+  $("verbosity-example").textContent = `示例：${VERBOSITY_EXAMPLES[level] || ""}`;
+}
 
 async function api(path, options = {}) {
   const response = await fetch(path, {
@@ -104,6 +115,7 @@ function renderConfig() {
   $("quiet-end").value = config.quietHours?.end || "08:00";
   pausedUntil = Number(config.pausedUntil) || 0;
   renderPause();
+  renderVerbosityExample();
 }
 
 function agentName(agent, distro) {
@@ -174,7 +186,7 @@ function renderStatus() {
   dot.classList.toggle("off", !ok);
   const tts = status?.tts || {};
   const engine = tts.engine || "idle";
-  const engineText = engine === "edge" ? "Edge" : engine === "sapi" ? "SAPI" : engine === "dry" ? "Dry run" : "待机";
+  const engineText = engine === "edge" ? "Edge" : engine === "sapi" ? "SAPI" : engine === "say" ? "say" : engine === "dry" ? "Dry run" : "待机";
   $("engine-state").textContent = tts.error ? `${engineText} · 上次回退：${tts.error}` : engineText;
   $("engine-state").className = tts.error ? "hint warn" : "hint";
   $("queue-badge").textContent = `队列 ${status?.queue?.size ?? 0}`;
@@ -304,6 +316,21 @@ function bindControls() {
         body: JSON.stringify({ text: $("test-text").value }),
       });
       toast("已发送试听");
+    } catch (error) {
+      toast(`试听失败：${error.message}`);
+    }
+  });
+
+  $("verbosity").addEventListener("change", renderVerbosityExample);
+  $("example-test").addEventListener("click", async () => {
+    const text = VERBOSITY_EXAMPLES[$("verbosity").value];
+    if (!text) return;
+    try {
+      await api("/api/test", {
+        method: "POST",
+        body: JSON.stringify({ text }),
+      });
+      toast("已发送示例");
     } catch (error) {
       toast(`试听失败：${error.message}`);
     }

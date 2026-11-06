@@ -17,7 +17,7 @@ function failure(adapter, error) {
   };
 }
 
-export async function installAdapters({ agents = null, port, wsl = true, dryRun = false } = {}) {
+export async function installAdapters({ agents = null, port, wsl = process.platform === "win32", dryRun = false } = {}) {
   const results = [];
   for (const adapter of WINDOWS_ADAPTERS) {
     if (agents?.length && !agents.includes(adapter.agent)) continue;
@@ -38,7 +38,7 @@ export async function installAdapters({ agents = null, port, wsl = true, dryRun 
   return results;
 }
 
-export async function uninstallAdapters({ wsl = true } = {}) {
+export async function uninstallAdapters({ wsl = process.platform === "win32" } = {}) {
   const results = [];
   for (const adapter of WINDOWS_ADAPTERS) {
     try {
@@ -65,10 +65,12 @@ export async function inspectAdapters() {
       return { agent: adapter.agent, installed: false, file: adapter.file, error: error.message };
     }
   });
-  try {
-    statuses.push(await wslStatus());
-  } catch (error) {
-    statuses.push({ scope: "wsl", label: "WSL", installed: false, error: error.message });
+  if (process.platform === "win32") {
+    try {
+      statuses.push(await wslStatus());
+    } catch (error) {
+      statuses.push({ scope: "wsl", label: "WSL", installed: false, error: error.message });
+    }
   }
   return statuses;
 }

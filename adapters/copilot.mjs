@@ -1,6 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
-import { HOME, NODE, ENTRY, ensureParent, hasOurMarker, readHooksFile, skip } from "./common.mjs";
+import { ENTRY, HOME, NODE, ensureParent, hasOurMarker, hookCommand, readHooksFile, skip } from "./common.mjs";
 
 const DIR = path.join(HOME, ".copilot", "hooks");
 const FILE = path.join(DIR, "agent-voice-notify.json");
@@ -23,11 +23,17 @@ export const copilot = {
     data.version = 1;
     data.hooks = data.hooks && typeof data.hooks === "object" ? data.hooks : {};
     data.hooks.agentStop = [
-      {
-        type: "command",
-        powershell: powershellCommand(port),
-        timeoutSec: 5,
-      },
+      process.platform === "win32"
+        ? {
+            type: "command",
+            powershell: powershellCommand(port),
+            timeoutSec: 5,
+          }
+        : {
+            type: "command",
+            command: hookCommand("copilot", port),
+            timeoutSec: 5,
+          },
     ];
     ensureParent(FILE);
     fs.writeFileSync(FILE, `${JSON.stringify(data, null, 2)}\n`, "utf8");

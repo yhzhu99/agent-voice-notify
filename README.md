@@ -47,14 +47,16 @@ node bin\avn.mjs open
 
 托盘菜单：
 
-- 打开控制台
+- 打开控制台（双击图标）
 - 试听
+- 开机启动（勾选状态跟随 `HKCU\...\Run`）
 - 暂停 30 分钟
 - 恢复播报
+- 打开配置与日志
 - 停止服务并退出
 - 退出托盘（保留后台服务）
 
-它会每 15 秒检查一次 daemon，daemon 崩溃会自动拉起。双击托盘图标或双击 exe 都会打开控制台。
+首次运行会弹一次气泡提示：“已在后台运行。右键托盘图标 → 打开控制台；双击图标也可以。”之后不再打扰。它会每 15 秒检查一次 daemon，daemon 崩溃会自动拉起；启动失败也会弹一次错误提示。双击托盘图标或双击 exe 都会打开控制台。
 
 ### Codex 需要批准一次
 
@@ -118,12 +120,13 @@ Windows 与 WSL 都适用；WSL 里没有安装的 agent 会被自动跳过。
 | `coalesceMs` | 合并窗口，最小 300 ms |
 | `notify` | 完成 / 等待确认 / 出错 分别开关 |
 | `quietHours` | 静默时段 |
+| `macVoice` | macOS 本地回退音色，默认 `Ting-Ting` |
 
 ## TTS 与音频
 
 - **Edge TTS**：默认。`msedge-tts` 直接连接微软 Edge Read Aloud 接口，不需要代理；音质明显好于系统音色。
-- **SAPI 回退**：Edge 失败或断网时自动使用 `System.Speech`，完全离线。
-- **播放**：`ffplay -nodisp -autoexit -volume N`，始终走当前默认音频设备。蓝牙耳机/音箱连上后 Windows 自动切默认设备即可。
+- **本地回退**：Windows 用 `System.Speech`（SAPI），macOS 用 `say`，完全离线。
+- **播放**：`ffplay -nodisp -autoexit -volume N`，始终走当前默认音频设备。蓝牙耳机/音箱连上后系统自动切默认设备即可。
 - 音量是 TTS 自身增益，不改系统音量。
 
 ## WSL
@@ -131,7 +134,7 @@ Windows 与 WSL 都适用；WSL 里没有安装的 agent 会被自动跳过。
 `install` 默认同时处理 WSL：
 
 - 在 WSL 写 `~/.local/bin/avn`，它通过 interop 调 Windows 的 `node.exe` 和本仓库的 `bin/avn.mjs`。
-- 在 WSL 的 `~/.claude`、`~/.codex`、`~/.gemini`、`~/.omp/agent` 里写入同样的 hook。
+- 在 WSL 的 `~/.claude`、`~/.codex`、`~/.gemini/settings.json`、`~/.gemini/config/hooks.json`（agy）、`~/.omp/agent`、`~/.pi/agent` 里写入 hook。
 - 网络走 WSL 的 mirrored localhost，daemon 仍然只有一个，跑在 Windows 上。
 
 不想装 WSL：
@@ -139,6 +142,12 @@ Windows 与 WSL 都适用；WSL 里没有安装的 agent 会被自动跳过。
 ```powershell
 node bin\avn.mjs install --no-wsl
 ```
+
+## 平台
+
+- **Windows**：daemon + C# 托盘 + Web 控制台，当前形态。
+- **macOS**：daemon、hook adapter、Edge TTS、`ffplay` 都是跨平台的，本地回退用 `say`。还缺一个原生的菜单栏 App、LaunchAgent 自启和签名/公证；这些需要在 Mac 上构建和验证。
+- **Linux**：daemon 和 adapter 可运行，Edge TTS + `ffplay`；本地系统语音回退尚未接。
 
 ## 管理
 

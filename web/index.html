@@ -4,11 +4,13 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Agent Voice Notify</title>
+  <link rel="icon" href="/favicon.png">
   <link rel="stylesheet" href="/style.css">
 </head>
 <body>
   <header class="top">
     <div class="brand">
+      <img class="logo" src="/icon.png" alt="">
       <span class="dot" id="dot"></span>
       <div>
         <h1>Agent Voice Notify</h1>
@@ -51,9 +53,9 @@
         <div class="field-grid">
           <label>引擎
             <select id="engine">
-              <option value="auto">自动（Edge 优先，SAPI 兜底）</option>
+              <option value="auto">自动（Edge 优先，系统语音兜底）</option>
               <option value="edge">Edge TTS</option>
-              <option value="sapi">Windows SAPI</option>
+              <option value="sapi">系统语音（SAPI / say）</option>
             </select>
           </label>
           <label>音色
@@ -81,9 +83,9 @@
       <div class="field-grid">
         <label>详略
           <select id="verbosity">
-            <option value="minimal">极简：agent + 项目</option>
-            <option value="standard">标准：加一句摘要</option>
-            <option value="detailed">详细：加耗时</option>
+            <option value="minimal">极简 · 只说 agent 和项目</option>
+            <option value="standard">标准 · 加一句摘要</option>
+            <option value="detailed">详细 · 加本轮耗时</option>
           </select>
         </label>
         <label>触发
@@ -93,6 +95,11 @@
             <option value="completion_only">仅完成 / 阻塞 / 出错</option>
           </select>
         </label>
+      </div>
+
+      <div class="example-row">
+        <span class="example" id="verbosity-example"></span>
+        <button class="link" id="example-test" type="button">试听示例</button>
       </div>
 
       <details class="advanced">

@@ -38,7 +38,13 @@ body {
   border-bottom: 1px solid var(--border);
 }
 
-.brand { display: flex; align-items: center; gap: 12px; }
+.brand { display: flex; align-items: center; gap: 10px; }
+.logo {
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  flex: none;
+}
 .brand h1 { margin: 0; font-size: 16px; font-weight: 650; letter-spacing: 0.2px; }
 .brand p { margin: 2px 0 0; color: var(--muted); font-size: 12px; }
 
@@ -169,6 +175,26 @@ input[type="checkbox"] {
 
 .test-row { display: flex; gap: 8px; margin-top: 12px; }
 .test-row input { flex: 1; }
+
+.example-row {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  margin-top: 10px;
+}
+.example {
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.6;
+}
+button.link {
+  border: 0;
+  background: none;
+  color: var(--accent);
+  padding: 0;
+  font-size: 12px;
+  white-space: nowrap;
+}
 
 .advanced {
   margin-top: 12px;
