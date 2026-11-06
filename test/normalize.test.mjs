@@ -100,23 +100,37 @@ test("turn duration starts at the matching task_started, not the session start",
   assert.equal(readTurnStart(transcript, "", "turn-1"), turnStart);
 });
 
-test("agy Stop uses workspacePaths, numeric execution ids and lastUserInput", () => {
+test("agy Stop maps ids and never uses the prompt as the result", () => {
+  const root = tempProject();
+  const transcript = path.join(root, "agy-transcript.jsonl");
+  fs.writeFileSync(
+    transcript,
+    `${JSON.stringify({
+      source: "MODEL",
+      type: "GENERIC",
+      status: "DONE",
+      content: "已修复登录跳转，并补了 3 个回归测试。",
+    })}\n`,
+  );
   const event = normalizeHookEvent(
     "agy",
     {
       conversationId: "agy-session",
       executionNum: 42,
-      workspacePaths: ["/tmp/agy-project"],
+      workspacePaths: [root],
+      transcriptPath: transcript,
       terminationReason: "NO_TOOL_CALL",
       fullyIdle: true,
-      lastUserInput: "检查 agy hook",
+      lastUserInput: "请修复登录",
     },
     { distro: "Ubuntu" },
   );
   assert.equal(event.sessionId, "agy-session");
   assert.equal(event.turnId, "42");
-  assert.equal(event.project, "agy-project");
-  assert.equal(event.message, "检查 agy hook");
+  assert.equal(event.project, path.basename(root));
+  assert.equal(event.message, "");
+  assert.match(event.excerpt, /已修复登录跳转/);
+  assert.doesNotMatch(event.excerpt, /请修复登录/);
   assert.equal(event.state, "completed");
 });
 

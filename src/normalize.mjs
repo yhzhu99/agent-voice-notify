@@ -7,6 +7,7 @@ function textFromNode(node) {
   if (typeof node === "string") return node;
   if (typeof node.text === "string") return node.text;
   if (typeof node.message === "string") return node.message;
+  if (typeof node.content === "string") return node.content;
   if (Array.isArray(node.content)) {
     return node.content
       .map((part) => (typeof part === "string" ? part : textFromNode(part)))
@@ -129,6 +130,25 @@ export function readTurnStart(transcriptPath, distro, turnId = "") {
   return firstTimestamp(readable);
 }
 
+export function readTranscriptExcerpt(transcriptPath, distro, maxLines = 40) {
+  if (!transcriptPath) return "";
+  const readable = toWindowsPath(transcriptPath, distro);
+  const tail = readTail(readable, 512 * 1024);
+  if (!tail.trim()) return "";
+  const lines = tail.split(/\r?\n/u).filter(Boolean).slice(-maxLines);
+  const parts = [];
+  for (const line of lines) {
+    try {
+      const object = JSON.parse(line);
+      const text = textFromNode(object.payload || object) || textFromNode(object);
+      if (text.trim()) parts.push(text.trim().slice(0, 800));
+    } catch {
+      // Skip partial or non-JSON lines.
+    }
+  }
+  return parts.join("\n").slice(0, 5000);
+}
+
 export function readTranscriptMessage(transcriptPath, distro) {
   if (!transcriptPath) return "";
   const readable = toWindowsPath(transcriptPath, distro);
@@ -245,11 +265,10 @@ export function normalizeHookEvent(agent, rawPayload, options = {}) {
     payload.text ??
     payload.notification?.message;
   let message = typeof rawMessage === "string" ? rawMessage.trim() : textFromNode(rawMessage);
+  let excerpt = "";
   if (!message && transcriptPath) {
     message = readTranscriptMessage(transcriptPath, options.distro);
-  }
-  if (!message && agent === "agy") {
-    message = firstString(payload.lastUserInput);
+    if (!message) excerpt = readTranscriptExcerpt(transcriptPath, options.distro);
   }
 
   const state =
@@ -279,6 +298,7 @@ export function normalizeHookEvent(agent, rawPayload, options = {}) {
     project,
     transcriptPath,
     message,
+    excerpt,
     durationMs,
     ts: Date.now(),
     raw: options.keepRaw ? raw : undefined,

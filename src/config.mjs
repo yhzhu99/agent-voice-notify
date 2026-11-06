@@ -34,6 +34,14 @@ export const DEFAULT_CONFIG = Object.freeze({
   minDurationSec: 20,
   coalesceMs: 2500,
   maxChars: 120,
+  summary: {
+    mode: "deepseek",
+    apiKey: "",
+    baseUrl: "https://api.deepseek.com",
+    model: "deepseek-flash",
+    maxChars: 36,
+    timeoutMs: 8000,
+  },
   notify: {
     completed: true,
     blocked: true,

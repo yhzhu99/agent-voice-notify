@@ -110,6 +110,9 @@ function renderConfig() {
   $("notify-completed").checked = config.notify?.completed !== false;
   $("notify-blocked").checked = config.notify?.blocked !== false;
   $("notify-error").checked = config.notify?.error !== false;
+  $("summary-mode").value = config.summary?.mode || "deepseek";
+  $("summary-model").value = config.summary?.model || "deepseek-flash";
+  $("summary-api-key").value = config.summary?.apiKey || "";
   $("quiet-enabled").checked = Boolean(config.quietHours?.enabled);
   $("quiet-start").value = config.quietHours?.start || "23:00";
   $("quiet-end").value = config.quietHours?.end || "08:00";
@@ -290,6 +293,9 @@ function bindControls() {
   bind("notify-completed", ["notify", "completed"]);
   bind("notify-blocked", ["notify", "blocked"]);
   bind("notify-error", ["notify", "error"]);
+  bind("summary-mode", ["summary", "mode"]);
+  bind("summary-model", ["summary", "model"]);
+  bind("summary-api-key", ["summary", "apiKey"]);
   bind("quiet-enabled", ["quietHours", "enabled"]);
   bind("quiet-start", ["quietHours", "start"]);
   bind("quiet-end", ["quietHours", "end"]);

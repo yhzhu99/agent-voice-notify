@@ -112,6 +112,20 @@
             <input type="number" id="coalesceMs" min="300" max="30000" step="100">
           </label>
         </div>
+        <div class="field-grid">
+          <label>摘要
+            <select id="summary-mode">
+              <option value="deepseek">DeepSeek 短摘要</option>
+              <option value="local">本地截取</option>
+            </select>
+          </label>
+          <label>模型
+            <input id="summary-model" spellcheck="false" autocomplete="off">
+          </label>
+          <label class="span-2">API Key
+            <input type="password" id="summary-api-key" autocomplete="off" placeholder="sk-...">
+          </label>
+        </div>
         <div class="checks">
           <label><input type="checkbox" id="notify-completed"> 完成</label>
           <label><input type="checkbox" id="notify-blocked"> 等待确认</label>

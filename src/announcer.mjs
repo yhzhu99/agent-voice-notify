@@ -2,6 +2,7 @@ import { EventEmitter } from "node:events";
 import { decide } from "./policy.mjs";
 import { buildCombined } from "./summary.mjs";
 import { dedupeKey } from "./normalize.mjs";
+import { summarizeWithDeepSeek } from "./summarize.mjs";
 
 export class Announcer extends EventEmitter {
   constructor({ getConfig, store, queue, logger }) {
@@ -51,22 +52,40 @@ export class Announcer extends EventEmitter {
 
   schedule(config) {
     clearTimeout(this.timer);
-    this.timer = setTimeout(() => this.flush(), Math.max(300, Number(config.coalesceMs) || 2500));
+    this.timer = setTimeout(() => {
+      void this.flush();
+    }, Math.max(300, Number(config.coalesceMs) || 2500));
   }
 
-  flush() {
+  async summarize(events, config) {
+    if (events.length !== 1) return [];
+    if ((config.verbosity || "standard") === "minimal") return [];
+    try {
+      return [await summarizeWithDeepSeek(events[0], config, this.logger)];
+    } catch (error) {
+      this.logger.warn(`deepseek summary failed: ${error.message}`);
+      return [];
+    }
+  }
+
+  async flush() {
     clearTimeout(this.timer);
     this.timer = null;
     const events = this.pending.splice(0);
     if (!events.length) return;
 
-    const config = this.getConfig();
-    const active = events.filter((event) => decide(event, config, this.store, Date.now()).ok);
-    if (!active.length) return;
+    try {
+      const config = this.getConfig();
+      const active = events.filter((event) => decide(event, config, this.store, Date.now()).ok);
+      if (!active.length) return;
 
-    const text = buildCombined(active, config);
-    this.queue.push(text, { events: active });
-    this.emit("queued", { text, events: active });
+      const summaries = await this.summarize(active, config);
+      const text = buildCombined(active, config, summaries);
+      this.queue.push(text, { events: active });
+      this.emit("queued", { text, events: active });
+    } catch (error) {
+      this.logger.error(`announce failed: ${error.message}`);
+    }
   }
 
   clear() {

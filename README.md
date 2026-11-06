@@ -103,6 +103,16 @@ Windows 与 WSL 都适用；WSL 里没有安装的 agent 会被自动跳过。
 
 多个任务在合并窗口内结束时合成一句；超过 3 个时播报数量和 agent 名。
 
+## 摘要
+
+默认把 **agent 最后一条 assistant 回复**（agy 用 transcript 尾部的工作记录）发给 DeepSeek `deepseek-flash`，生成不超过 36 个汉字的摘要：
+
+- 不会把用户的 prompt 当作摘要；agy 的 `lastUserInput` 只用于上下文，不参与播报。
+- 没有 API Key、请求失败或超时时，自动回退到本地截取，不影响播报。
+- 摘要请求只在本机 daemon 内发起；Key 存在 `%USERPROFILE%\.agent-voice-notify\config.json`，不会提交到仓库。
+
+在控制台“播报 → 高级 → 摘要”里填 Key、选模型即可；默认已经指向 `https://api.deepseek.com` 的 `deepseek-flash`。
+
 ## 配置
 
 配置文件：`%USERPROFILE%\.agent-voice-notify\config.json`。日常不需要手改，Web 控制台会写这个文件。
@@ -121,6 +131,10 @@ Windows 与 WSL 都适用；WSL 里没有安装的 agent 会被自动跳过。
 | `notify` | 完成 / 等待确认 / 出错 分别开关 |
 | `quietHours` | 静默时段 |
 | `macVoice` | macOS 本地回退音色，默认 `Ting-Ting` |
+| `summary.mode` | `deepseek` / `local` |
+| `summary.model` | 默认 `deepseek-flash` |
+| `summary.apiKey` | DeepSeek Key，仅存本机 |
+| `summary.maxChars` | 摘要长度，默认 36 |
 
 ## TTS 与音频
 

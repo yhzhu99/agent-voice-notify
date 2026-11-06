@@ -51,7 +51,7 @@ function phraseFor(event) {
   return "完成";
 }
 
-export function buildAnnouncement(event, config) {
+export function buildAnnouncement(event, config, summaryOverride = "") {
   const label = agentLabel(event.agent, event.distro);
   const project = event.project || "未知项目";
   const phrase = phraseFor(event);
@@ -62,7 +62,7 @@ export function buildAnnouncement(event, config) {
   }
 
   const summaryLimit = level === "detailed" ? Math.max(80, config.maxChars || 120) : Math.max(40, Math.min(70, config.maxChars || 60));
-  const summary = summarizeForSpeech(event.message, summaryLimit);
+  const summary = summaryOverride || summarizeForSpeech(event.message, summaryLimit);
   const duration = level === "detailed" && event.durationMs > 0
     ? `，用时 ${formatDuration(event.durationMs)}`
     : "";
@@ -70,8 +70,8 @@ export function buildAnnouncement(event, config) {
   return `${label}，${project}，${phrase}${duration}。${summary}`.trim();
 }
 
-export function buildCombined(events, config) {
-  if (events.length === 1) return buildAnnouncement(events[0], config);
+export function buildCombined(events, config, summaries = []) {
+  if (events.length === 1) return buildAnnouncement(events[0], config, summaries[0] || "");
 
   const items = events.map((event) => {
     const label = agentLabel(event.agent, event.distro);
