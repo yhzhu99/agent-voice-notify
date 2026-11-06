@@ -612,13 +612,42 @@ func HookStatuses() []HookStatus {
 	return statuses
 }
 
+func removeAgyHook(path string) {
+	if _, err := os.Stat(path); err != nil {
+		return
+	}
+	data := readJSONMap(path)
+	delete(data, hookMarker)
+	_ = writeJSONMap(path, data)
+}
+
+func removeWSLHooks(distro, home string) {
+	removeJSONHook(wslPath(distro, home, ".codex/hooks.json"), "Stop")
+	removeJSONHook(wslPath(distro, home, ".claude/settings.json"), "Stop")
+	removeJSONHook(wslPath(distro, home, ".gemini/settings.json"), "AfterAgent")
+	removeAgyHook(wslPath(distro, home, ".gemini/config/hooks.json"))
+	_ = os.Remove(wslPath(distro, home, ".copilot/hooks/agent-voice-notify.json"))
+	_ = os.Remove(wslPath(distro, home, ".omp/agent/hooks/post/agent-voice-notify.ts"))
+	_ = os.Remove(wslPath(distro, home, ".pi/agent/extensions/agent-voice-notify.ts"))
+	_ = os.Remove(wslPath(distro, home, ".config/opencode/plugins/agent-voice-notify.js"))
+	_ = os.Remove(wslPath(distro, home, ".local/bin/avn"))
+}
+
 func UninstallHooks() {
 	removeJSONHook(homePath(".codex", "hooks.json"), "Stop")
 	removeJSONHook(homePath(".claude", "settings.json"), "Stop")
 	removeJSONHook(homePath(".gemini", "settings.json"), "AfterAgent")
+	removeAgyHook(homePath(".gemini", "config", "hooks.json"))
 	_ = os.Remove(homePath(".copilot", "hooks", "agent-voice-notify.json"))
+	_ = os.Remove(homePath(".omp", "agent", "hooks", "post", "agent-voice-notify.ts"))
+	_ = os.Remove(homePath(".pi", "agent", "extensions", "agent-voice-notify.ts"))
+	_ = os.Remove(homePath(".config", "opencode", "plugins", "agent-voice-notify.js"))
 	if runtime.GOOS == "windows" {
-		_ = hiddenCommand("wsl.exe", "-e", "bash", "-lc", `rm -f "$HOME/.local/bin/avn"`).Run()
+		for _, distro := range wslDistros() {
+			if home := wslHome(distro); home != "" {
+				removeWSLHooks(distro, home)
+			}
+		}
 	}
 	invalidateWSLStatus()
 }

@@ -62,7 +62,7 @@ button.primary:hover{background:var(--accent2)}
 .hooks .foot{margin-top:auto;padding-top:8px;border-top:1px solid var(--line);display:flex;gap:8px;align-items:center}
 .hooks textarea,.hooks button,.hooks label,.hooks .note{max-width:100%;min-width:0}
 .events{list-style:none;margin:0;padding:0}
-.events li{display:grid;grid-template-columns:54px 92px 1fr;gap:8px;align-items:baseline;padding:3px 0;border-bottom:1px solid #edf0f2;font-size:11px}
+.events li{display:grid;grid-template-columns:92px 1fr;gap:8px;align-items:baseline;padding:3px 0;border-bottom:1px solid #edf0f2;font-size:11px}
 .events li:last-child{border-bottom:0}
 .events .t{color:var(--muted);font-variant-numeric:tabular-nums}
 .events .a{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -79,7 +79,6 @@ button.primary:hover{background:var(--accent2)}
   <span id="engine" class="pill">TTS</span>
   <span id="paused" class="pill warn" style="display:none">已暂停</span>
   <span class="spacer"></span>
-  <span id="updated" class="pill">—</span>
 </div>
 <main class="board">
   <section class="tile accent notify">
@@ -103,7 +102,7 @@ button.primary:hover{background:var(--accent2)}
   <section class="tile summary">
     <h2>播报与摘要</h2>
     <div class="body">
-      <div class="grid2" style="grid-template-columns:minmax(0,1fr)">
+      <div class="grid2" style="display:block">
         <div class="field"><label>详略</label><select id="verbosity"></select></div>
         <div class="field"><label>触发</label><select id="trigger"></select></div>
         <div class="field"><label>摘要</label><select id="summaryMode"></select></div>
@@ -144,7 +143,16 @@ function patch(part) {
     else setStatus("保存失败", true);
   }, 180);
 }
-function setStatus(text, bad) { $("statusText").textContent = text; $("statusText").style.color = bad ? "#ffe0e0" : ""; }
+let saveStatusTimer = null;
+function setStatus(text, bad) {
+  clearTimeout(saveStatusTimer);
+  const el = $("statusText");
+  el.textContent = text;
+  el.style.color = bad ? "#ffe0e0" : "";
+  if (text && !bad) {
+    saveStatusTimer = setTimeout(() => { el.textContent = ""; }, 1600);
+  }
+}
 
 function applyConfig(c) {
   cfg = c;
@@ -165,8 +173,7 @@ function applyConfig(c) {
 function renderEvents(events) {
   const list = $("events");
   list.innerHTML = events.map(e => {
-    const t = new Date(e.ts).toLocaleTimeString("zh-CN", {hour12:false});
-    return `<li><span class="t">${t}</span><span class="a">${esc(e.agent || "—")}</span><span class="x"><b>${esc(e.project || "")}</b> ${esc(e.text || "")}</span></li>`;
+    return `<li><span class="a">${esc(e.agent || "—")}</span><span class="x"><b>${esc(e.project || "")}</b> ${esc(e.text || "")}</span></li>`;
   }).join("");
   $("emptyEvents").style.display = events.length ? "none" : "block";
 }
@@ -176,7 +183,6 @@ async function loadStatus() {
     const s = await (await fetch("/api/status")).json();
     $("queue").textContent = `队列 ${s.queue?.size || 0}`;
     $("engine").textContent = s.tts?.engine || "TTS";
-    $("updated").textContent = new Date().toLocaleTimeString("zh-CN", {hour12:false});
     if (s.config && !cfg) applyConfig(s.config);
     else if (s.config) $("paused").style.display = s.config.pausedUntil > Date.now() ? "" : "none";
   } catch (e) { setStatus("连接失败", true); }
