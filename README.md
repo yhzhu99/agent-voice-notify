@@ -26,7 +26,7 @@ Details: [`goapp/README.md`](goapp/README.md).
 .\scripts\update.ps1
 ```
 
-It stops `avn.exe` (the build cannot overwrite a running exe), rebuilds, and starts it again. The autostart entry and the Magpie hook command path do not change.
+It stops `avn.exe` (the build cannot overwrite a running exe), rebuilds, and starts it again. The autostart entry and the app hook command path do not change.
 
 ## Hooks
 
