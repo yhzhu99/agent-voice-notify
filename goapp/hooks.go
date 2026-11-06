@@ -127,7 +127,17 @@ func removeJSONHook(path, event string) {
 
 func hookInstalled(path string) bool {
 	data, err := os.ReadFile(path)
-	return err == nil && strings.Contains(string(data), "--marker agent-voice-notify")
+	if err != nil {
+		return false
+	}
+	blob := string(data)
+	if strings.Contains(blob, "--marker agent-voice-notify") {
+		return true
+	}
+	if strings.HasSuffix(path, "agent-voice-notify.json") || strings.HasSuffix(path, "agent-voice-notify.ts") {
+		return strings.Contains(blob, hookMarker)
+	}
+	return false
 }
 
 func codexNote() string {

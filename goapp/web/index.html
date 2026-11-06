@@ -14,7 +14,7 @@ body{margin:0;background:var(--bg);color:var(--ink);font:12px/1.35 "Segoe UI",sy
 .pill{font-size:11px;color:var(--muted);border:1px solid var(--line);padding:3px 8px;border-radius:0;background:#f8fafb}
 .pill.warn{color:var(--warn);border-color:#f0d9b5;background:#fff8ef}
 .spacer{flex:1}
-.board{height:calc(100% - 46px);padding:8px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-rows:320px minmax(0,1fr);gap:8px;min-height:0}
+.board{height:calc(100% - 46px);padding:8px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-rows:320px auto minmax(160px,1fr);gap:8px;min-height:0;overflow-y:auto}
 .tile{background:var(--tile);border:1px solid var(--line);box-shadow:var(--shadow);min-width:0;min-height:0;overflow:hidden;display:flex;flex-direction:column;border-radius:0}
 .tile>h2{font-size:12px;line-height:34px;margin:0;padding:0 12px;font-weight:600;letter-spacing:.4px;text-transform:uppercase;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:8px}
 .tile>.body{padding:10px 12px;min-height:0;min-width:0;overflow-y:auto;overflow-x:hidden;flex:1}
@@ -24,7 +24,8 @@ body{margin:0;background:var(--bg);color:var(--ink);font:12px/1.35 "Segoe UI",sy
 .accent input[type=range]{accent-color:#fff}
 .notify{grid-column:1;grid-row:1}
 .summary{grid-column:2;grid-row:1}
-.recent{grid-column:1 / span 2;grid-row:2}
+.hooks{grid-column:1 / span 2;grid-row:2}
+.recent{grid-column:1 / span 2;grid-row:3}
 .row{display:flex;align-items:center;gap:8px;min-width:0}
 .row+.row{margin-top:6px}
 .row input[type=range]{flex:1;width:auto;min-width:0}
@@ -51,14 +52,15 @@ button.primary:hover{background:var(--accent2)}
 .sw{display:inline-flex;align-items:center;gap:6px;font-size:11px}
 .sw input{width:34px;height:18px;accent-color:#fff}
 .sw input:not(:checked){accent-color:#8a8f94}
-.hookcols{display:flex;flex-direction:column;gap:7px;min-height:0}
-.hookcol{min-width:0;display:flex;flex-direction:column;gap:3px}
-.hookcol h3{margin:0 0 1px;font-size:10px;letter-spacing:.3px;text-transform:uppercase;color:var(--muted)}
-.hookline{display:flex;align-items:center;gap:5px;font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:16px}
+.hookcols{display:flex;flex-direction:column;gap:3px;min-height:0}
+.hookgroup{display:flex;align-items:baseline;gap:8px;min-width:0}
+.hookgroup h3{margin:0;flex:0 0 58px;font-size:10px;letter-spacing:.3px;text-transform:uppercase;color:var(--muted)}
+.hookchips{display:flex;flex-wrap:wrap;gap:3px 14px;min-width:0}
+.hookline{display:inline-flex;align-items:center;gap:5px;font-size:11px;white-space:nowrap;line-height:16px}
 .dot{width:7px;height:7px;flex:0 0 7px;background:var(--ok);display:inline-block}
 .dot.off{background:#b8bec4}.dot.warn{background:var(--warn)}
 .note{font-size:10px;color:var(--muted);margin-top:4px}
-.distro{font-size:10px;color:var(--muted);margin:2px 0 0;text-transform:none}
+.distro{display:inline-flex;align-items:center;font-size:10px;color:var(--muted);text-transform:none}
 .hooks .foot{margin-top:auto;padding-top:8px;border-top:1px solid var(--line);display:flex;gap:8px;align-items:center}
 .hooks textarea,.hooks button,.hooks label,.hooks .note{max-width:100%;min-width:0}
 .events{list-style:none;margin:0;padding:0}
@@ -110,6 +112,18 @@ button.primary:hover{background:var(--accent2)}
         <div class="field full"><label>API Key</label><input id="apiKey" type="text" size="1" placeholder="sk-..."></div>
       </div>
       <div class="note">摘要只读取最后一条回复或 transcript 工作记录，不会复述你的 prompt。</div>
+    </div>
+  </section>
+
+  <section class="tile hooks">
+    <h2>Hooks</h2>
+    <div class="body" style="display:flex;flex-direction:column;gap:6px;overflow:visible">
+      <div id="hookCount" class="note" style="margin:0">—</div>
+      <div class="hookcols">
+        <div class="hookgroup"><h3>Windows</h3><div id="winHooks" class="hookchips"></div></div>
+        <div class="hookgroup"><h3>WSL</h3><div id="wslHooks" class="hookchips"></div></div>
+      </div>
+      <div class="foot"><button id="installHooks" class="primary">安装 / 修复 Hooks</button><span id="codexNote" class="note" style="margin:0"></span><span id="hookMsg" class="note" style="margin:0"></span></div>
     </div>
   </section>
 
@@ -170,6 +184,24 @@ function applyConfig(c) {
   $("paused").style.display = c.pausedUntil && c.pausedUntil > Date.now() ? "" : "none";
 }
 
+function renderHooks(agents) {
+  const win = agents.filter(a => !String(a.agent).startsWith("wsl"));
+  const wsl = agents.filter(a => String(a.agent).startsWith("wsl"));
+  const count = (list) => list.filter(a => a.installed).length;
+  $("hookCount").textContent = `Windows ${count(win)} / ${win.length} · WSL ${count(wsl)} / ${wsl.length}`;
+  const line = (a) => `<div class="hookline" title="${esc(a.note || "")}"><span class="dot ${a.installed ? "" : "off"}"></span><span>${esc(a.label || a.agent)}</span><span style="color:#687078">${a.installed ? "已安装" : "未安装"}</span></div>`;
+  $("winHooks").innerHTML = win.length ? win.map(line).join("") : `<div class="empty">未检测到</div>`;
+  let html = "";
+  let last = "";
+  for (const a of wsl) {
+    if (a.note !== last) { html += `<div class="distro">WSL ${esc(a.note || "")}</div>`; last = a.note; }
+    html += line(a);
+  }
+  $("wslHooks").innerHTML = html || `<div class="empty">未检测到 WSL</div>`;
+  const codex = win.find(a => a.agent === "codex" && a.note);
+  $("codexNote").textContent = codex ? codex.note : "";
+}
+
 function renderEvents(events) {
   const list = $("events");
   list.innerHTML = events.map(e => {
@@ -185,6 +217,7 @@ async function loadStatus() {
     $("engine").textContent = s.tts?.engine || "TTS";
     if (s.config && !cfg) applyConfig(s.config);
     else if (s.config) $("paused").style.display = s.config.pausedUntil > Date.now() ? "" : "none";
+    renderHooks(s.agents || []);
   } catch (e) { setStatus("连接失败", true); }
 }
 
@@ -210,6 +243,14 @@ async function init() {
   $("test").onclick = async () => { const text = $("testText").value; await fetch("/api/test", {method:"POST", headers:{"content-type":"application/json"}, body:JSON.stringify({text})}); setStatus("已试听"); };
   $("pause30").onclick = async () => { await fetch("/api/pause", {method:"POST", headers:{"content-type":"application/json"}, body:JSON.stringify({minutes:30})}); $("paused").style.display=""; };
   $("resume").onclick = async () => { await fetch("/api/pause", {method:"POST", headers:{"content-type":"application/json"}, body:JSON.stringify({minutes:0})}); $("paused").style.display="none"; };
+  $("installHooks").onclick = async () => {
+    $("hookMsg").textContent = "安装中…";
+    try {
+      const r = await (await fetch("/api/hooks/install", {method:"POST"})).json();
+      renderHooks(r.agents || []);
+      $("hookMsg").textContent = r.ok ? "已安装" : "失败";
+    } catch { $("hookMsg").textContent = "失败"; }
+  };
   statusTimer = setInterval(loadStatus, 10000);
   setInterval(loadEvents, 5000);
 }

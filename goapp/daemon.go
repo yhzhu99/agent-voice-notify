@@ -71,6 +71,8 @@ func (d *Daemon) handle(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
 		w.Header().Set("Cache-Control", "no-store")
 		_, _ = w.Write(webIndex)
+	case r.Method == http.MethodPost && r.URL.Path == "/api/hooks/install":
+		writeJSON(w, 200, map[string]any{"ok": true, "agents": InstallHooks()})
 	case r.Method == http.MethodPost && r.URL.Path == "/api/hooks/uninstall":
 		UninstallHooks()
 		writeJSON(w, 200, map[string]any{"ok": true})
@@ -123,6 +125,7 @@ func (d *Daemon) status(w http.ResponseWriter) {
 		"queue":  map[string]any{"size": d.tts.QueueLen()},
 		"tts":    d.tts.Status(),
 		"recent": last,
+		"agents": HookStatuses(),
 	})
 }
 
