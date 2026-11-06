@@ -64,6 +64,7 @@ export function clamp(value, minimum, maximum) {
 export function firstString(...values) {
   for (const value of values) {
     if (typeof value === "string" && value.trim()) return value.trim();
+    if (typeof value === "number" && Number.isFinite(value)) return String(value);
   }
   return "";
 }

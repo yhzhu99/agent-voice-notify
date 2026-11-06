@@ -93,6 +93,7 @@ function firstTimestamp(readable) {
 }
 
 function isUserPrompt(object) {
+  if (object.source === "USER_EXPLICIT" && object.type === "USER_INPUT") return true;
   const payload = object.payload || object;
   const role = object.message?.role || object.role || payload.role;
   if (role !== "user") return false;
@@ -142,6 +143,8 @@ export function readTranscriptMessage(transcriptPath, distro) {
 
 function classifyKind(eventName, payload) {
   const name = String(eventName || "").toLowerCase().replace(/[_\-\s]/gu, "");
+  if (payload.terminationReason === "ERROR") return "error";
+  if (typeof payload.error === "string" && payload.error.trim()) return "error";
   if (name.includes("subagent")) return "subagent_end";
   if (name.includes("error") || name.includes("failed") || name.includes("failure")) return "error";
   if (
@@ -178,6 +181,12 @@ export function normalizeHookEvent(agent, rawPayload, options = {}) {
   if (payload.stop_hook_active === true) {
     return { skip: true, reason: "stop_hook_active" };
   }
+  if (payload.fullyIdle === false) {
+    return { skip: true, reason: "background-tasks-running" };
+  }
+  if (payload.terminationReason === "USER_CANCELED") {
+    return { skip: true, reason: "user-canceled" };
+  }
 
   const eventName =
     options.event ||
@@ -206,6 +215,7 @@ export function normalizeHookEvent(agent, rawPayload, options = {}) {
     payload.responseId,
     payload.request_id,
     payload.generation_id,
+    payload.executionNum,
   );
   const cwd = firstString(
     payload.cwd,
@@ -215,6 +225,7 @@ export function normalizeHookEvent(agent, rawPayload, options = {}) {
     payload.project_path,
     payload.projectPath,
     payload.root,
+    Array.isArray(payload.workspacePaths) ? payload.workspacePaths[0] : "",
     options.cwd,
     process.cwd(),
   );
@@ -237,8 +248,18 @@ export function normalizeHookEvent(agent, rawPayload, options = {}) {
   if (!message && transcriptPath) {
     message = readTranscriptMessage(transcriptPath, options.distro);
   }
+  if (!message && agent === "agy") {
+    message = firstString(payload.lastUserInput);
+  }
 
-  const state = kind === "error" ? "error" : isQuestion(message) ? "blocked" : "completed";
+  const state =
+    kind === "error"
+      ? "error"
+      : agent === "agy"
+        ? "completed"
+        : isQuestion(message)
+          ? "blocked"
+          : "completed";
   const project = detectProject(cwd, {
     distro: options.distro,
     aliases: options.aliases || {},

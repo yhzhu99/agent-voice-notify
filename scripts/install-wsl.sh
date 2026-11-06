@@ -60,6 +60,21 @@ with open(path, 'w') as handle:
 PY
 }
 
+remove_agy_hook() {
+  local file="$HOME/.gemini/config/hooks.json"
+  [ -f "$file" ] || return 0
+  FILE="$file" python3 - <<'PY'
+import json, os
+path = os.environ['FILE']
+with open(path) as handle:
+    data = json.load(handle)
+data.pop('agent-voice-notify', None)
+with open(path, 'w') as handle:
+    json.dump(data, handle, ensure_ascii=False, indent=2)
+    handle.write('\n')
+PY
+}
+
 merge_json() {
   local file="$1" event="$2" command="$3" timeout="$4" name="$5"
   FILE="$file" EVENT="$event" COMMAND="$command" TIMEOUT="$timeout" NAME="$name" python3 - <<'PY'
@@ -103,6 +118,7 @@ if [ "$UNINSTALL" = 1 ]; then
   remove_json "$HOME/.claude/settings.json" Stop
   remove_json "$HOME/.codex/hooks.json" Stop
   remove_json "$HOME/.gemini/settings.json" AfterAgent
+  remove_agy_hook
   rm -f "$HOME/.copilot/hooks/agent-voice-notify.json"
   rm -f "$HOME/.omp/agent/hooks/post/agent-voice-notify.ts"
   rm -f "$HOME/.config/opencode/plugins/agent-voice-notify.js"
@@ -171,6 +187,34 @@ if want_agent copilot && [ -d "$HOME/.copilot" ]; then
 }
 EOF
   echo "copilot  installed  ~/.copilot/hooks/agent-voice-notify.json"
+  installed=$((installed + 1))
+fi
+
+if want_agent agy && { command -v agy >/dev/null 2>&1 || [ -x "$HOME/.local/bin/agy" ]; }; then
+  AGY_FILE="$HOME/.gemini/config/hooks.json"
+  mkdir -p "$HOME/.gemini/config"
+  FILE="$AGY_FILE" COMMAND="$(command_for agy) --event Stop" python3 - <<'PY'
+import json, os
+path = os.environ['FILE']
+command = os.environ['COMMAND']
+data = {}
+if os.path.exists(path) and os.path.getsize(path) > 0:
+    with open(path) as handle:
+        data = json.load(handle)
+data['agent-voice-notify'] = {
+    'Stop': [
+        {
+            'type': 'command',
+            'command': command,
+            'timeout': 10,
+        }
+    ]
+}
+with open(path, 'w') as handle:
+    json.dump(data, handle, ensure_ascii=False, indent=2)
+    handle.write('\n')
+PY
+  echo "agy      installed  ~/.gemini/config/hooks.json"
   installed=$((installed + 1))
 fi
 

@@ -79,10 +79,11 @@ node bin\avn.mjs speak "语音通知已经就绪。"
 | OMP | `~/.omp/agent/hooks/post/agent-voice-notify.ts` 的 `session_stop` | `last_assistant_message` |
 | OpenCode | `~/.config/opencode/plugins/agent-voice-notify.js` 的 `session.idle` | 调 `session.messages` 取最后一条 assistant |
 | Pi（WSL） | `~/.pi/agent/extensions/agent-voice-notify.ts` 的 `agent_settled` | 从 `turn_end` 缓存最后一条回复 |
+| Antigravity（agy，WSL） | `~/.gemini/config/hooks.json` 的 `Stop` | `lastUserInput` |
 
 Windows 与 WSL 都适用；WSL 里没有安装的 agent 会被自动跳过。
 
-长尾 agent（zcode、droid、kimi、dsh、grok、agy、devin、commandcode、zed）还没有内置适配器。它们中的大多数也能通过同样的 `avn hook --agent <id>` 命令接入，欢迎按现有 adapter 的形式补一个。
+长尾 agent（zcode、droid、kimi、dsh、grok、devin、commandcode、zed）还没有内置适配器。它们中的大多数也能通过同样的 `avn hook --agent <id>` 命令接入，欢迎按现有 adapter 的形式补一个。
 
 ## 播报内容
 

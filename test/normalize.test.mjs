@@ -100,6 +100,46 @@ test("turn duration starts at the matching task_started, not the session start",
   assert.equal(readTurnStart(transcript, "", "turn-1"), turnStart);
 });
 
+test("agy Stop uses workspacePaths, numeric execution ids and lastUserInput", () => {
+  const event = normalizeHookEvent(
+    "agy",
+    {
+      conversationId: "agy-session",
+      executionNum: 42,
+      workspacePaths: ["/tmp/agy-project"],
+      terminationReason: "NO_TOOL_CALL",
+      fullyIdle: true,
+      lastUserInput: "检查 agy hook",
+    },
+    { distro: "Ubuntu" },
+  );
+  assert.equal(event.sessionId, "agy-session");
+  assert.equal(event.turnId, "42");
+  assert.equal(event.project, "agy-project");
+  assert.equal(event.message, "检查 agy hook");
+  assert.equal(event.state, "completed");
+});
+
+test("agy waits for background tasks and skips user cancellation", () => {
+  assert.deepEqual(
+    normalizeHookEvent("agy", { fullyIdle: false }, { distro: "Ubuntu" }),
+    { skip: true, reason: "background-tasks-running" },
+  );
+  assert.deepEqual(
+    normalizeHookEvent("agy", { terminationReason: "USER_CANCELED", fullyIdle: true }, { distro: "Ubuntu" }),
+    { skip: true, reason: "user-canceled" },
+  );
+});
+
+test("agy termination errors are announced as errors", () => {
+  const event = normalizeHookEvent(
+    "agy",
+    { terminationReason: "ERROR", error: "boom", fullyIdle: true },
+    { distro: "Ubuntu" },
+  );
+  assert.equal(event.state, "error");
+});
+
 test("omp session_stop is treated as a completed turn", () => {
   const root = tempProject();
   const event = normalizeHookEvent("omp", {
