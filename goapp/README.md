@@ -45,7 +45,8 @@ Autostart is registered through MyGo's login item (`HKCU\Software\Microsoft\Wind
 The app owns and repairs its hooks. On startup it checks all supported hooks and installs any that are missing; `avn.exe install` forces a repair.
 
 - Windows: Codex, Claude, Gemini, Copilot, OMP
-- WSL: `~/.local/bin/avn` wrapper plus Codex, Claude, Gemini, Copilot, OMP, Antigravity, Pi and OpenCode per distro
+- Every WSL distro: `~/.local/bin/avn` wrapper plus Codex, Claude, Gemini, Copilot, OMP, Antigravity, Pi and OpenCode. Multiple distros are grouped separately; a single distro hides the redundant distro line.
+- macOS: local Codex, Claude, Gemini, Copilot and OMP hooks only; no WSL group, and the Hooks tile is labeled macOS.
 
 Codex requires one `/hooks` approval after the hook file changes. There is no Magpie Hook in the loop. `avn.exe uninstall` removes the app-installed hooks.
 

@@ -8,6 +8,7 @@ import (
 	"net"
 	"net/http"
 	"os"
+	"runtime"
 	"strings"
 	"sync"
 	"time"
@@ -117,15 +118,16 @@ func (d *Daemon) status(w http.ResponseWriter) {
 		last = &recent[0]
 	}
 	writeJSON(w, 200, map[string]any{
-		"ok":     true,
-		"pid":    os.Getpid(),
-		"port":   38472,
-		"uptime": time.Now().UnixMilli() - d.startedAt,
-		"config": cfg,
-		"queue":  map[string]any{"size": d.tts.QueueLen()},
-		"tts":    d.tts.Status(),
-		"recent": last,
-		"agents": HookStatuses(),
+		"ok":       true,
+		"pid":      os.Getpid(),
+		"port":     38472,
+		"uptime":   time.Now().UnixMilli() - d.startedAt,
+		"config":   cfg,
+		"queue":    map[string]any{"size": d.tts.QueueLen()},
+		"tts":      d.tts.Status(),
+		"recent":   last,
+		"platform": runtime.GOOS,
+		"agents":   HookStatuses(),
 	})
 }
 

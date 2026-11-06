@@ -124,8 +124,8 @@ button.primary:hover{background:var(--accent2)}
     <div class="body" style="display:flex;flex-direction:column;gap:6px;overflow:visible">
       <div id="hookCount" class="note" style="margin:0">—</div>
       <div class="hookcols">
-        <div class="hookgroup"><h3>Windows</h3><div id="winHooks" class="hookchips"></div></div>
-        <div class="hookgroup"><h3>WSL</h3><div id="wslHooks" class="hookchips"></div></div>
+        <div class="hookgroup"><h3 id="localHooksTitle">Windows</h3><div id="winHooks" class="hookchips"></div></div>
+        <div class="hookgroup" id="wslGroup"><h3>WSL</h3><div id="wslHooks" class="hookchips"></div></div>
       </div>
       <div class="foot"><button id="installHooks" class="primary">安装 / 修复 Hooks</button><span id="codexNote" class="note" style="margin:0"></span><span id="hookMsg" class="note" style="margin:0"></span></div>
     </div>
@@ -162,6 +162,7 @@ function patch(part) {
   }, 180);
 }
 let saveStatusTimer = null;
+let platform = "windows";
 function setStatus(text, bad) {
   clearTimeout(saveStatusTimer);
   const el = $("statusText");
@@ -189,10 +190,14 @@ function applyConfig(c) {
 }
 
 function renderHooks(agents) {
+  const localLabel = platform === "darwin" ? "macOS" : platform === "linux" ? "Linux" : "Windows";
   const win = agents.filter(a => !String(a.agent).startsWith("wsl"));
   const wsl = agents.filter(a => String(a.agent).startsWith("wsl:"));
+  const hasWSL = platform === "windows" && wsl.length > 0;
   const count = (list) => list.filter(a => a.installed).length;
-  $("hookCount").textContent = `Windows ${count(win)}/${win.length} · WSL ${count(wsl)}/${wsl.length} · 绿点=已安装，灰点=未安装`;
+  $("localHooksTitle").textContent = localLabel;
+  $("wslGroup").style.display = hasWSL ? "" : "none";
+  $("hookCount").textContent = `${localLabel} ${count(win)}/${win.length}` + (hasWSL ? ` · WSL ${count(wsl)}/${wsl.length}` : "") + ` · 绿点=已安装，灰点=未安装`;
   const line = (a) => `<span class="hookline" title="${a.installed ? "已安装" : "未安装"}"><span class="dot ${a.installed ? "" : "off"}"></span><span>${esc(a.label || a.agent)}</span>${a.installed ? "" : '<span class="missing">未安装</span>'}</span>`;
   $("winHooks").innerHTML = win.length ? win.map(line).join("") : `<div class="empty">未检测到</div>`;
   const multipleDistros = new Set(wsl.map(a => a.note || "")).size > 1;
@@ -202,7 +207,7 @@ function renderHooks(agents) {
     if (multipleDistros && a.note !== last) { html += `<div class="hookdistro">${esc(a.note || "")}</div>`; last = a.note; }
     html += line(a);
   }
-  $("wslHooks").innerHTML = html || `<div class="empty">未检测到 WSL</div>`;
+  $("wslHooks").innerHTML = html;
   const codex = win.find(a => a.agent === "codex" && a.note);
   $("codexNote").textContent = codex ? codex.note : "";
 }
@@ -218,6 +223,7 @@ function renderEvents(events) {
 async function loadStatus() {
   try {
     const s = await (await fetch("/api/status")).json();
+    platform = s.platform || platform;
     $("queue").textContent = `队列 ${s.queue?.size || 0}`;
     $("engine").textContent = s.tts?.engine || "TTS";
     if (s.config && !cfg) applyConfig(s.config);
