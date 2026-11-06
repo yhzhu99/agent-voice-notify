@@ -56,6 +56,10 @@ button.primary:hover{background:var(--accent2)}
 .hookgroup{display:flex;align-items:baseline;gap:8px;min-width:0}
 .hookgroup h3{margin:0;flex:0 0 58px;font-size:10px;letter-spacing:.3px;text-transform:uppercase;color:var(--muted)}
 .hookchips{display:flex;flex-wrap:wrap;gap:3px 14px;min-width:0}
+.hookdistro{flex-basis:100%;font-size:10px;color:var(--muted);line-height:15px}
+.legend{display:inline-flex;align-items:center;gap:4px;font-size:10px;color:var(--muted);margin-left:auto}
+.legend .dot{margin-left:8px}
+.missing{color:var(--warn);font-size:10px}
 .hookline{display:inline-flex;align-items:center;gap:5px;font-size:11px;white-space:nowrap;line-height:16px}
 .dot{width:7px;height:7px;flex:0 0 7px;background:var(--ok);display:inline-block}
 .dot.off{background:#b8bec4}.dot.warn{background:var(--warn)}
@@ -186,15 +190,15 @@ function applyConfig(c) {
 
 function renderHooks(agents) {
   const win = agents.filter(a => !String(a.agent).startsWith("wsl"));
-  const wsl = agents.filter(a => String(a.agent).startsWith("wsl"));
+  const wsl = agents.filter(a => String(a.agent).startsWith("wsl:"));
   const count = (list) => list.filter(a => a.installed).length;
-  $("hookCount").textContent = `Windows ${count(win)} / ${win.length} · WSL ${count(wsl)} / ${wsl.length}`;
-  const line = (a) => `<div class="hookline" title="${esc(a.note || "")}"><span class="dot ${a.installed ? "" : "off"}"></span><span>${esc(a.label || a.agent)}</span><span style="color:#687078">${a.installed ? "已安装" : "未安装"}</span></div>`;
+  $("hookCount").textContent = `Windows ${count(win)}/${win.length} · WSL ${count(wsl)}/${wsl.length} · 绿点=已安装，灰点=未安装`;
+  const line = (a) => `<span class="hookline" title="${a.installed ? "已安装" : "未安装"}"><span class="dot ${a.installed ? "" : "off"}"></span><span>${esc(a.label || a.agent)}</span>${a.installed ? "" : '<span class="missing">未安装</span>'}</span>`;
   $("winHooks").innerHTML = win.length ? win.map(line).join("") : `<div class="empty">未检测到</div>`;
   let html = "";
   let last = "";
   for (const a of wsl) {
-    if (a.note !== last) { html += `<div class="distro">WSL ${esc(a.note || "")}</div>`; last = a.note; }
+    if (a.note !== last) { html += `<div class="hookdistro">${esc(a.note || "")}</div>`; last = a.note; }
     html += line(a);
   }
   $("wslHooks").innerHTML = html || `<div class="empty">未检测到 WSL</div>`;
