@@ -58,14 +58,18 @@ export class Announcer extends EventEmitter {
   }
 
   async summarize(events, config) {
-    if (events.length !== 1) return [];
+    if (events.length > 3) return [];
     if ((config.verbosity || "standard") === "minimal") return [];
-    try {
-      return [await summarizeWithDeepSeek(events[0], config, this.logger)];
-    } catch (error) {
-      this.logger.warn(`deepseek summary failed: ${error.message}`);
-      return [];
-    }
+    return Promise.all(
+      events.map(async (event) => {
+        try {
+          return await summarizeWithDeepSeek(event, config, this.logger);
+        } catch (error) {
+          this.logger.warn(`deepseek summary failed: ${error.message}`);
+          return "";
+        }
+      }),
+    );
   }
 
   async flush() {

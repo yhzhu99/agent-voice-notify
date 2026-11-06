@@ -73,9 +73,11 @@ export function buildAnnouncement(event, config, summaryOverride = "") {
 export function buildCombined(events, config, summaries = []) {
   if (events.length === 1) return buildAnnouncement(events[0], config, summaries[0] || "");
 
-  const items = events.map((event) => {
+  const items = events.map((event, index) => {
     const label = agentLabel(event.agent, event.distro);
-    return `${label} 的 ${event.project || "未知项目"}${phraseFor(event)}`;
+    const summary = String(summaries[index] || "").replace(/[。！？!?]$/u, "");
+    const tail = summary ? `，${summary}` : "";
+    return `${label} 的 ${event.project || "未知项目"}${phraseFor(event)}${tail}`;
   });
 
   if (events.length <= 3) {
