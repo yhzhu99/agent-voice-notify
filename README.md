@@ -43,7 +43,7 @@ node bin\avn.mjs open
 
 ## 托盘与启动
 
-`agent-voice-notify.exe` 是一个约 10 KB 的 WinForms 托盘程序，源码在 `launcher/AgentVoiceNotify.cs`，由 `scripts/build-launcher.ps1` 用系统自带的 `csc.exe` 编译。
+`agent-voice-notify.exe` 是一个约 30 KB 的 WinForms 托盘程序，源码在 `launcher/AgentVoiceNotify.cs`，由 `scripts/build-launcher.ps1` 用系统自带的 `csc.exe` 编译。
 
 托盘菜单：
 
