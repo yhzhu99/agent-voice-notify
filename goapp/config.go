@@ -55,7 +55,7 @@ func defaultConfig() Config {
 	return Config{
 		Enabled:        true,
 		Volume:         70,
-		Rate:           0,
+		Rate:           5,
 		Engine:         "auto",
 		Voice:          "zh-CN-XiaoxiaoNeural",
 		SapiVoice:      "Microsoft Huihui Desktop",

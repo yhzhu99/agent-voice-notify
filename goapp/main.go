@@ -23,6 +23,9 @@ import (
 //go:embed resources/icon.png
 var iconPNG []byte
 
+//go:embed web/index.html
+var webIndex []byte
+
 type uiSettings struct {
 	enabled      bool
 	volume       float64
@@ -44,6 +47,7 @@ type appState struct {
 	daemon       *Daemon
 	win          *mygo.Window
 	tray         *mygo.Tray
+	web          *mygo.WebView
 	hooks        []HookStatus
 	ui           uiSettings
 	logger       *log.Logger
@@ -51,6 +55,7 @@ type appState struct {
 	contentWidth int
 	scale        float64
 	viewport     float32
+	windowWidth  int
 }
 
 var (
@@ -208,154 +213,12 @@ func timeLabel(ms int64) string {
 }
 
 func (a *appState) view(c *ui.Context) {
-	a.mu.Lock()
-	cfg := a.cfg
-	hooks := append([]HookStatus(nil), a.hooks...)
-	ttsStatus := a.tts.Status()
-	queue := a.tts.QueueLen()
-	a.mu.Unlock()
-	events := a.store.Recent(20)
-	t := c.Theme()
-
-	rowWidth := a.viewport - 80
-	if rowWidth < 480 {
-		rowWidth = 480
+	if a.web != nil {
+		ui.WebView(c, a.web).Fill()
+		return
 	}
-	fieldLabel := func(text string) {
-		ui.Text(c, text).FontSize(12).TextColor(t.TextMuted)
-	}
-	card := func(title string, body func()) {
-		ui.Column(c).Width(rowWidth).Padding(16).Gap(8).Radius(12).Background(t.Surface).Border(1, t.Border).Children(func() {
-			ui.Text(c, title).FontSize(15).Bold()
-			body()
-		})
-	}
-
-	ui.Scroll(c).Grow(1).Padding(40).Gap(14).Children(func() {
-		ui.Column(c).Width(rowWidth).Gap(3).Children(func() {
-			ui.Text(c, "Agent Voice Notify").FontSize(22).Bold()
-			ui.Textf(c, "队列 %d · %s", queue, engineLabel(ttsStatus)).FontSize(12).TextColor(t.TextMuted)
-			if paused(cfg) {
-				ui.Text(c, "已暂停播报").FontSize(12).TextColor(t.Warning)
-			}
-		})
-
-		card("通知", func() {
-			changed := false
-			fieldLabel("启用通知")
-			ui.Row(c).Children(func() {
-				if ui.Switch(c, &a.ui.enabled).Label("启用通知").Changed() {
-					changed = true
-				}
-			})
-			fieldLabel(fmt.Sprintf("音量  %.0f", a.ui.volume))
-			if ui.Slider(c, &a.ui.volume, 0, 100).Label("音量").Changed() {
-				changed = true
-			}
-			fieldLabel(fmt.Sprintf("语速  %.1f", a.ui.rate))
-			if ui.Slider(c, &a.ui.rate, -5, 5).Label("语速").Changed() {
-				changed = true
-			}
-			fieldLabel("试听")
-			ui.TextInput(c, &a.ui.testText).Placeholder("试听文本，留空用默认")
-			ui.Row(c).Gap(8).Children(func() {
-				if ui.PrimaryButton(c, "试听").Clicked() {
-					a.testSpeech()
-				}
-				if ui.Button(c, "暂停 30 分钟").Clicked() {
-					a.pause(30)
-				}
-				if ui.Button(c, "恢复").Clicked() {
-					a.pause(0)
-				}
-			})
-			if warning := engineWarning(ttsStatus); warning != "" {
-				ui.Text(c, warning).FontSize(11).TextColor(t.Warning)
-			}
-			if changed {
-				a.applyUI()
-			}
-		})
-
-		card("播报与摘要", func() {
-			changed := false
-			fieldLabel("详略")
-			if ui.Select(c, &a.ui.verbosity, verbosityLabels).Label("详略").Changed() {
-				changed = true
-			}
-			fieldLabel("触发")
-			if ui.Select(c, &a.ui.trigger, triggerLabels).Label("触发").Changed() {
-				changed = true
-			}
-			fieldLabel("摘要")
-			if ui.Select(c, &a.ui.summaryMode, summaryLabels).Label("摘要").Changed() {
-				changed = true
-			}
-			fieldLabel("模型")
-			if ui.TextInput(c, &a.ui.summaryModel).Placeholder("deepseek-flash").Changed() {
-				changed = true
-			}
-			fieldLabel("API Key")
-			if ui.TextInput(c, &a.ui.summaryKey).Placeholder("sk-...").Changed() {
-				changed = true
-			}
-			ui.Text(c, "摘要只读取最后一条回复或 transcript 工作记录，不会复述你的 prompt。").FontSize(11).TextColor(t.TextMuted)
-			if changed {
-				a.applyUI()
-			}
-		})
-
-		card("Hooks", func() {
-			installed := 0
-			for _, hook := range hooks {
-				if hook.Installed {
-					installed++
-				}
-			}
-			ui.Textf(c, "%d 个已安装", installed).FontSize(12)
-			for _, hook := range hooks {
-				if !hook.Installed && hook.Note == "" {
-					continue
-				}
-				line := hook.Label
-				if hook.Installed {
-					line += " · 已安装"
-				} else {
-					line += " · 未安装"
-				}
-				if hook.Note != "" {
-					line += " · " + hook.Note
-				}
-				color := t.TextMuted
-				if hook.Note != "" {
-					color = t.Warning
-				}
-				ui.Text(c, line).FontSize(11).TextColor(color)
-			}
-			if ui.Button(c, "安装 / 修复 Hooks").Clicked() {
-				go func() {
-					a.setHooks(InstallHooks())
-				}()
-			}
-		})
-
-		card("最近播报", func() {
-			ui.List(c, nil, len(events), func(i int) {
-				event := events[i]
-				ui.Column(c).Gap(2).Padding(4, 6).Children(func() {
-					ui.Row(c).Gap(8).Children(func() {
-						ui.Text(c, timeLabel(event.TS)).FontSize(11).TextColor(t.TextMuted)
-						ui.Text(c, label(event)).FontSize(11)
-						ui.Text(c, truncate(event.Project, 24)).FontSize(11).TextColor(t.TextMuted)
-					})
-					ui.Text(c, truncate(event.Text, 180)).FontSize(12)
-				})
-			}).Height(240).Children(func() {
-				if len(events) == 0 {
-					ui.Text(c, "还没有播报").TextColor(t.TextMuted).Padding(8)
-				}
-			})
-		})
+	ui.Column(c).Fill().Center().Children(func() {
+		ui.Text(c, "正在加载控制台…").TextColor(c.Theme().TextMuted)
 	})
 }
 
@@ -402,7 +265,6 @@ func (a *appState) start() {
 	if height > display.Bounds.Height-80 {
 		height = display.Bounds.Height - 80
 	}
-	a.viewport = float32(width) / float32(scale)
 	a.win = mygo.NewWindow(mygo.WindowOptions{
 		Title:     "Agent Voice Notify",
 		Width:     width,
@@ -412,6 +274,12 @@ func (a *appState) start() {
 		Hidden:    hidden,
 		Content:   ui.View(a.view),
 	})
+	if web, err := a.win.NewWebView(mygo.WebViewOptions{URL: "http://127.0.0.1:38472/"}); err == nil {
+		a.web = web
+		a.win.Invalidate()
+	} else {
+		a.logger.Printf("webview: %v", err)
+	}
 	a.win.OnClose(func(e *mygo.CloseEvent) {
 		if !a.quitting {
 			e.PreventDefault()
@@ -425,16 +293,18 @@ func (a *appState) start() {
 	})
 	if width, _ := a.win.ContentSize(); width > 0 {
 		a.contentWidth = width
+		a.viewport = float32(width)
 	}
+	a.windowWidth = width
+	a.win.Invalidate()
 	if display := mygo.Screen.PrimaryDisplay(); display.ScaleFactor > 0 {
 		a.scale = display.ScaleFactor
 	}
 	a.win.OnResize(func() {
 		if width, _ := a.win.ContentSize(); width > 0 {
 			a.contentWidth = width
-			if a.scale > 0 {
-				a.viewport = float32(width) / float32(a.scale)
-			}
+			a.viewport = float32(width)
+			a.windowWidth = width
 		}
 	})
 	mygo.App.OnBeforeQuit(func(*mygo.QuitEvent) {

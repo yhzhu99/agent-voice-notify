@@ -1,0 +1,245 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Agent Voice Notify</title>
+<style>
+:root{--bg:#eef1f4;--tile:#fff;--ink:#1b1f23;--muted:#687078;--line:#d9dee3;--accent:#0078d4;--accent2:#106ebe;--ok:#107c10;--warn:#b86e00;--bad:#a4262c;--shadow:0 1px 2px rgba(0,0,0,.06)}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:12px/1.35 "Segoe UI",system-ui,-apple-system,"Microsoft YaHei",sans-serif;overflow:hidden}
+.top{height:46px;display:flex;align-items:center;gap:12px;padding:0 14px;background:#fff;border-bottom:1px solid var(--line)}
+.top h1{font-size:16px;margin:0;font-weight:600;letter-spacing:.2px}
+.pill{font-size:11px;color:var(--muted);border:1px solid var(--line);padding:3px 8px;border-radius:0;background:#f8fafb}
+.pill.warn{color:var(--warn);border-color:#f0d9b5;background:#fff8ef}
+.spacer{flex:1}
+.board{height:calc(100% - 46px);padding:8px;display:grid;grid-template-columns:1.02fr .98fr;grid-template-rows:212px 232px minmax(0,1fr);gap:8px;min-height:0}
+.tile{background:var(--tile);border:1px solid var(--line);box-shadow:var(--shadow);min-width:0;min-height:0;overflow:hidden;display:flex;flex-direction:column;border-radius:0}
+.tile>h2{font-size:12px;line-height:34px;margin:0;padding:0 12px;font-weight:600;letter-spacing:.4px;text-transform:uppercase;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:8px}
+.tile>.body{padding:10px 12px;min-height:0;overflow:auto;flex:1}
+.accent{background:var(--accent);border-color:var(--accent);color:#fff}
+.accent>h2{border-color:rgba(255,255,255,.25);color:#fff}
+.accent .muted,.accent label{color:rgba(255,255,255,.82)}
+.accent input[type=range]{accent-color:#fff}
+.notify{grid-column:1;grid-row:1}
+.summary{grid-column:1;grid-row:2}
+.hooks{grid-column:2;grid-row:1 / span 2}
+.recent{grid-column:1 / span 2;grid-row:3}
+.row{display:flex;align-items:center;gap:8px}
+.row+.row{margin-top:6px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:6px 10px}
+.field{display:flex;flex-direction:column;gap:3px;min-width:0}
+.field.full{grid-column:1 / span 2}
+label{font-size:11px;color:var(--muted)}
+input[type=text],input[type=password],select{height:27px;border:1px solid var(--line);background:#fff;color:var(--ink);padding:0 7px;font:12px "Segoe UI",system-ui,sans-serif;border-radius:0;min-width:0;width:100%}
+.accent input[type=text]{background:rgba(255,255,255,.14);border-color:rgba(255,255,255,.35);color:#fff}
+.accent input[type=text]::placeholder{color:rgba(255,255,255,.6)}
+input[type=range]{width:100%;height:18px;accent-color:var(--accent)}
+.accent input[type=range]{accent-color:#fff}
+.val{font-variant-numeric:tabular-nums;color:inherit;opacity:.85;font-size:11px}
+button{height:27px;border:1px solid var(--line);background:#fff;color:var(--ink);padding:0 10px;font:12px "Segoe UI",system-ui,sans-serif;cursor:pointer;border-radius:0}
+button:hover{background:#f3f6f8}
+button.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+button.primary:hover{background:var(--accent2)}
+.accent button{background:rgba(255,255,255,.14);border-color:rgba(255,255,255,.45);color:#fff}
+.accent button:hover{background:rgba(255,255,255,.24)}
+.accent button.primary{background:#fff;color:var(--accent);border-color:#fff}
+.sw{display:inline-flex;align-items:center;gap:6px;font-size:11px}
+.sw input{width:34px;height:18px;accent-color:#fff}
+.sw input:not(:checked){accent-color:#8a8f94}
+.hookcols{display:flex;flex-direction:column;gap:7px;min-height:0}
+.hookcol{min-width:0;display:flex;flex-direction:column;gap:3px}
+.hookcol h3{margin:0 0 1px;font-size:10px;letter-spacing:.3px;text-transform:uppercase;color:var(--muted)}
+.hookline{display:flex;align-items:center;gap:5px;font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:16px}
+.dot{width:7px;height:7px;flex:0 0 7px;background:var(--ok);display:inline-block}
+.dot.off{background:#b8bec4}.dot.warn{background:var(--warn)}
+.note{font-size:10px;color:var(--muted);margin-top:4px}
+.distro{font-size:10px;color:var(--muted);margin:2px 0 0;text-transform:none}
+.hooks .foot{margin-top:auto;padding-top:8px;border-top:1px solid var(--line);display:flex;gap:8px;align-items:center}
+.events{list-style:none;margin:0;padding:0}
+.events li{display:grid;grid-template-columns:54px 92px 1fr;gap:8px;align-items:baseline;padding:3px 0;border-bottom:1px solid #edf0f2;font-size:11px}
+.events li:last-child{border-bottom:0}
+.events .t{color:var(--muted);font-variant-numeric:tabular-nums}
+.events .a{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.events .x{min-width:0;color:#31373d;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.events .x b{color:var(--muted);font-weight:400}
+.empty{color:var(--muted);font-size:11px;padding:8px 0}
+@media (max-width:760px){body{overflow:auto}.board{height:auto;grid-template-columns:1fr;grid-template-rows:none}.notify,.summary,.hooks,.recent{grid-column:1;grid-row:auto}.hooks{min-height:300px}.recent{min-height:220px}}
+</style>
+</head>
+<body>
+<div class="top">
+  <h1>Agent Voice Notify</h1>
+  <span id="queue" class="pill">队列 0</span>
+  <span id="engine" class="pill">TTS</span>
+  <span id="paused" class="pill warn" style="display:none">已暂停</span>
+  <span class="spacer"></span>
+  <span id="updated" class="pill">—</span>
+</div>
+<main class="board">
+  <section class="tile accent notify">
+    <h2>通知</h2>
+    <div class="body">
+      <div class="row" style="justify-content:space-between">
+        <label class="sw"><input id="enabled" type="checkbox"> 启用通知</label>
+        <span id="statusText" class="val"></span>
+      </div>
+      <div class="row"><label style="width:34px">音量</label><input id="volume" type="range" min="0" max="100" step="1"><span id="volumeV" class="val" style="width:34px;text-align:right"></span></div>
+      <div class="row"><label style="width:34px">语速</label><input id="rate" type="range" min="0.5" max="2" step="0.1"><span id="rateV" class="val" style="width:42px;text-align:right"></span></div>
+      <div class="row" style="margin-top:7px"><input id="testText" type="text" placeholder="试听文本，留空用默认"></div>
+      <div class="row" style="margin-top:6px">
+        <button id="test" class="primary">试听</button>
+        <button id="pause30">暂停 30 分钟</button>
+        <button id="resume">恢复</button>
+      </div>
+    </div>
+  </section>
+
+  <section class="tile summary">
+    <h2>播报与摘要</h2>
+    <div class="body">
+      <div class="grid2">
+        <div class="field"><label>详略</label><select id="verbosity"></select></div>
+        <div class="field"><label>触发</label><select id="trigger"></select></div>
+        <div class="field"><label>摘要</label><select id="summaryMode"></select></div>
+        <div class="field"><label>模型</label><input id="model" type="text" placeholder="deepseek-flash"></div>
+        <div class="field full"><label>API Key</label><input id="apiKey" type="text" placeholder="sk-..."></div>
+      </div>
+      <div class="note">摘要只读取最后一条回复或 transcript 工作记录，不会复述你的 prompt。</div>
+    </div>
+  </section>
+
+  <section class="tile hooks">
+    <h2>Hooks</h2>
+    <div class="body" style="display:flex;flex-direction:column;min-height:0">
+      <div id="hookCount" class="note" style="margin:0 0 6px">—</div>
+      <div class="hookcols">
+        <div class="hookcol"><h3>Windows</h3><div id="winHooks"></div></div>
+        <div class="hookcol"><h3>WSL</h3><div id="wslHooks"></div></div>
+      </div>
+      <div id="codexNote" class="note"></div>
+      <div class="foot"><button id="installHooks" class="primary">安装 / 修复 Hooks</button><span id="hookMsg" class="note" style="margin:0"></span></div>
+    </div>
+  </section>
+
+  <section class="tile recent">
+    <h2>最近播报</h2>
+    <div class="body" style="padding-top:4px">
+      <ul id="events" class="events"></ul>
+      <div id="emptyEvents" class="empty" style="display:none">还没有播报</div>
+    </div>
+  </section>
+</main>
+<script>
+const $ = (id) => document.getElementById(id);
+const verbosity = [["minimal","极简 · 只说 agent 和项目"],["standard","标准 · 加一句摘要"],["detailed","详细 · 加本轮耗时"]];
+const triggers = [["every_turn","每轮结束"],["long_task","仅长任务"],["completion_only","仅完成 / 阻塞 / 出错"]];
+const summaryModes = [["deepseek","DeepSeek 短摘要"],["local","本地截取"]];
+let cfg = null;
+let saveTimer = null;
+let statusTimer = null;
+
+function fillSelect(el, values, selected) {
+  el.innerHTML = values.map(([v, label]) => `<option value="${v}"${v === selected ? " selected" : ""}>${label}</option>`).join("");
+}
+function esc(s) { return String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c])); }
+function patch(part) {
+  cfg = {...cfg, ...part};
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(async () => {
+    const r = await fetch("/api/config", {method:"PATCH", headers:{"content-type":"application/json"}, body:JSON.stringify(part)});
+    if (r.ok) { cfg = await r.json(); setStatus("已保存"); }
+    else setStatus("保存失败", true);
+  }, 180);
+}
+function setStatus(text, bad) { $("statusText").textContent = text; $("statusText").style.color = bad ? "#ffe0e0" : ""; }
+
+function applyConfig(c) {
+  cfg = c;
+  $("enabled").checked = !!c.enabled;
+  $("volume").value = c.volume;
+  $("volumeV").textContent = Math.round(c.volume);
+  const mult = 1 + Number(c.rate || 0) / 10;
+  $("rate").value = mult.toFixed(1);
+  $("rateV").textContent = mult.toFixed(1) + "x";
+  fillSelect($("verbosity"), verbosity, c.verbosity);
+  fillSelect($("trigger"), triggers, c.trigger);
+  fillSelect($("summaryMode"), summaryModes, c.summary?.mode || "deepseek");
+  $("model").value = c.summary?.model || "deepseek-flash";
+  $("apiKey").value = c.summary?.apiKey || "";
+  $("paused").style.display = c.pausedUntil && c.pausedUntil > Date.now() ? "" : "none";
+}
+
+function renderHooks(agents) {
+  const win = agents.filter(a => !String(a.agent).startsWith("wsl"));
+  const wsl = agents.filter(a => String(a.agent).startsWith("wsl"));
+  const count = (list) => list.filter(a => a.installed).length;
+  $("hookCount").textContent = `Windows ${count(win)} · WSL ${count(wsl)}`;
+  const line = (a) => {
+    const cls = a.installed ? "dot" : "dot off";
+    return `<div class="hookline" title="${esc(a.note || "")}"><span class="${cls}"></span><span>${esc(a.label || a.agent)}</span><span style="color:#687078">${a.installed ? "已安装" : "未安装"}</span>${a.note && !String(a.agent).startsWith("wsl") ? `<span class="dot warn" style="margin-left:auto"></span>` : ""}</div>`;
+  };
+  $("winHooks").innerHTML = win.length ? win.map(line).join("") : `<div class="empty">未检测到</div>`;
+  let html = "";
+  let last = "";
+  for (const a of wsl) {
+    if (a.note !== last) { html += `<div class="distro">WSL ${esc(a.note || "")}</div>`; last = a.note; }
+    html += line(a);
+  }
+  $("wslHooks").innerHTML = html || `<div class="empty">未检测到 WSL</div>`;
+  const hasCodex = wsl.some(a => String(a.agent).includes(":codex"));
+  $("codexNote").textContent = hasCodex ? "Codex 首次安装后需在 WSL 内运行 /hooks 批准。" : "";
+}
+
+function renderEvents(events) {
+  const list = $("events");
+  list.innerHTML = events.map(e => {
+    const t = new Date(e.ts).toLocaleTimeString("zh-CN", {hour12:false});
+    return `<li><span class="t">${t}</span><span class="a">${esc(e.agent || "—")}</span><span class="x"><b>${esc(e.project || "")}</b> ${esc(e.text || "")}</span></li>`;
+  }).join("");
+  $("emptyEvents").style.display = events.length ? "none" : "block";
+}
+
+async function loadStatus() {
+  try {
+    const s = await (await fetch("/api/status")).json();
+    $("queue").textContent = `队列 ${s.queue?.size || 0}`;
+    $("engine").textContent = s.tts?.engine || "TTS";
+    $("updated").textContent = new Date().toLocaleTimeString("zh-CN", {hour12:false});
+    if (s.config && !cfg) applyConfig(s.config);
+    else if (s.config) $("paused").style.display = s.config.pausedUntil > Date.now() ? "" : "none";
+    renderHooks(s.agents || []);
+  } catch (e) { setStatus("连接失败", true); }
+}
+
+async function loadEvents() {
+  try { renderEvents(await (await fetch("/api/events?limit=20")).json()); } catch {}
+}
+
+async function init() {
+  fillSelect($("verbosity"), verbosity, "standard");
+  fillSelect($("trigger"), triggers, "every_turn");
+  fillSelect($("summaryMode"), summaryModes, "deepseek");
+  try { applyConfig(await (await fetch("/api/config")).json()); } catch {}
+  await loadStatus(); await loadEvents();
+
+  $("enabled").onchange = () => patch({enabled: $("enabled").checked});
+  $("volume").oninput = () => { const v = Number($("volume").value); $("volumeV").textContent = Math.round(v); patch({volume: v}); };
+  $("rate").oninput = () => { const mult = Number($("rate").value); $("rateV").textContent = mult.toFixed(1) + "x"; patch({rate: (mult - 1) * 10}); };
+  $("verbosity").onchange = () => patch({verbosity: $("verbosity").value});
+  $("trigger").onchange = () => patch({trigger: $("trigger").value});
+  $("summaryMode").onchange = () => patch({summary: {...(cfg?.summary || {}), mode: $("summaryMode").value}});
+  $("model").onchange = () => patch({summary: {...(cfg?.summary || {}), model: $("model").value}});
+  $("apiKey").onchange = () => patch({summary: {...(cfg?.summary || {}), apiKey: $("apiKey").value}});
+  $("test").onclick = async () => { const text = $("testText").value; await fetch("/api/test", {method:"POST", headers:{"content-type":"application/json"}, body:JSON.stringify({text})}); setStatus("已试听"); };
+  $("pause30").onclick = async () => { await fetch("/api/pause", {method:"POST", headers:{"content-type":"application/json"}, body:JSON.stringify({minutes:30})}); $("paused").style.display=""; };
+  $("resume").onclick = async () => { await fetch("/api/pause", {method:"POST", headers:{"content-type":"application/json"}, body:JSON.stringify({minutes:0})}); $("paused").style.display="none"; };
+  $("installHooks").onclick = async () => { $("hookMsg").textContent = "安装中…"; try { const r = await (await fetch("/api/hooks/install", {method:"POST"})).json(); renderHooks(r.agents || []); $("hookMsg").textContent = r.ok ? "已安装" : "失败"; } catch { $("hookMsg").textContent = "失败"; } };
+  statusTimer = setInterval(loadStatus, 10000);
+  setInterval(loadEvents, 5000);
+}
+init();
+</script>
+</body>
+</html>

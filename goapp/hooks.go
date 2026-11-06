@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
+	"path"
 	"path/filepath"
 	"runtime"
 	"strings"
@@ -67,7 +68,8 @@ func writeJSONMap(path string, value map[string]any) error {
 
 func containsMarker(value any) bool {
 	data, _ := json.Marshal(value)
-	return strings.Contains(string(data), hookMarker)
+	blob := string(data)
+	return strings.Contains(blob, hookMarker) || strings.Contains(blob, "avn.mjs") || strings.Contains(blob, ".local/bin/avn")
 }
 
 func installJSONHook(path, event, agent string, timeout int, name string) error {
@@ -159,49 +161,339 @@ func wslExePath() string {
 	return strings.ReplaceAll(exe, `\`, "/")
 }
 
-func installWSLWrapper() bool {
+func installWSL() {
 	if runtime.GOOS != "windows" {
-		return false
-	}
-	wsl := exec.Command("wsl.exe", "-l", "-q")
-	if err := wsl.Run(); err != nil {
-		return false
+		return
 	}
 	exe := wslExePath()
-	if strings.Contains(exe, "'") {
-		return false
+	for _, distro := range wslDistros() {
+		home := wslHome(distro)
+		if home == "" {
+			continue
+		}
+		wrapper := path.Join(home, ".local/bin/avn")
+		wrapperWin := wslPath(distro, home, ".local/bin/avn")
+		_ = os.MkdirAll(filepath.Dir(wrapperWin), 0o755)
+		script := fmt.Sprintf("#!/bin/sh\nexec %q \"$@\" --distro \"${WSL_DISTRO_NAME:-}\" --cwd \"$PWD\"\n", exe)
+		_ = os.WriteFile(wrapperWin, []byte(script), 0o755)
+		_ = exec.Command("wsl.exe", "-d", distro, "-e", "chmod", "+x", wrapper).Run()
+
+		has := func(rel string) bool {
+			_, err := os.Stat(wslPath(distro, home, rel))
+			return err == nil
+		}
+		if has(".codex") {
+			_ = installWSLJSONHook(distro, home, wrapper, ".codex/hooks.json", "Stop", "codex", 10, "")
+		}
+		if has(".claude") {
+			_ = installWSLJSONHook(distro, home, wrapper, ".claude/settings.json", "Stop", "claude", 10, "")
+		}
+		if has(".gemini") {
+			_ = installWSLJSONHook(distro, home, wrapper, ".gemini/settings.json", "AfterAgent", "gemini", 5000, hookMarker)
+		}
+		if has(".copilot") {
+			data := map[string]any{"version": 1, "hooks": map[string]any{"agentStop": []any{map[string]any{
+				"type": "command", "command": wslHookCommand(wrapper, "copilot"), "timeoutSec": 5,
+			}}}}
+			_ = writeJSONMap(wslPath(distro, home, ".copilot/hooks/agent-voice-notify.json"), data)
+		}
+		if has(".omp/agent") {
+			_ = os.MkdirAll(wslPath(distro, home, ".omp/agent/hooks/post"), 0o755)
+			_ = os.WriteFile(wslPath(distro, home, ".omp/agent/hooks/post/agent-voice-notify.ts"), []byte(ompWSLExtension()), 0o644)
+		}
+		if has(".pi/agent") {
+			_ = os.MkdirAll(wslPath(distro, home, ".pi/agent/extensions"), 0o755)
+			_ = os.WriteFile(wslPath(distro, home, ".pi/agent/extensions/agent-voice-notify.ts"), []byte(piWSLExtension()), 0o644)
+		}
+		if has(".config/opencode") {
+			_ = os.MkdirAll(wslPath(distro, home, ".config/opencode/plugins"), 0o755)
+			_ = os.WriteFile(wslPath(distro, home, ".config/opencode/plugins/agent-voice-notify.js"), []byte(opencodeWSLExtension()), 0o644)
+		}
+		if has(".gemini/config") {
+			data := map[string]any{"agent-voice-notify": map[string]any{"Stop": []any{map[string]any{
+				"type": "command", "command": wslHookCommand(wrapper, "agy") + " --event Stop", "timeout": 10,
+			}}}}
+			_ = writeJSONMap(wslPath(distro, home, ".gemini/config/hooks.json"), data)
+		}
 	}
-	script := fmt.Sprintf(`mkdir -p "$HOME/.local/bin"
-cat > "$HOME/.local/bin/avn" <<'WRAP'
-#!/bin/sh
-exec "%s" "$@" --distro "${WSL_DISTRO_NAME:-}" --cwd "$PWD"
-WRAP
-chmod +x "$HOME/.local/bin/avn"
-`, exe)
-	out, err := exec.Command("wsl.exe", "-e", "bash", "-lc", script).CombinedOutput()
-	if err != nil {
-		_ = out
-		return false
-	}
-	return true
 }
 
-func wslStatus() HookStatus {
+func wslHome(distro string) string {
+	out, err := exec.Command("wsl.exe", "-d", distro, "-e", "sh", "-lc", `printf %s "$HOME"`).Output()
+	if err != nil {
+		return ""
+	}
+	return strings.TrimSpace(string(out))
+}
+
+func wslPath(distro, home, rel string) string {
+	return `\\wsl.localhost\` + distro + strings.ReplaceAll(path.Join(home, rel), "/", `\\`)
+}
+
+func wslHookCommand(wrapper, agent string) string {
+	return fmt.Sprintf("\"%s\" hook --agent %s --url http://127.0.0.1:38472 --marker %s", wrapper, agent, hookMarker)
+}
+
+func installWSLJSONHook(distro, home, wrapper, rel, event, agent string, timeout int, name string) error {
+	file := wslPath(distro, home, rel)
+	data := readJSONMap(file)
+	hooks, _ := data["hooks"].(map[string]any)
+	if hooks == nil {
+		hooks = map[string]any{}
+	}
+	groups, _ := hooks[event].([]any)
+	var kept []any
+	for _, group := range groups {
+		if !containsMarker(group) {
+			kept = append(kept, group)
+		}
+	}
+	handler := map[string]any{"type": "command", "command": wslHookCommand(wrapper, agent), "timeout": timeout}
+	if name != "" {
+		handler["name"] = name
+	}
+	kept = append(kept, map[string]any{"hooks": []any{handler}})
+	hooks[event] = kept
+	data["hooks"] = hooks
+	return writeJSONMap(file, data)
+}
+
+func ompWSLExtension() string {
+	return `// agent-voice-notify
+const ENDPOINT = "http://127.0.0.1:38472/api/event?agent=omp";
+
+export default function agentVoiceNotify(pi) {
+  pi.on("session_stop", async (event, ctx) => {
+    try {
+      const distro = process.env.WSL_DISTRO_NAME || "";
+      await fetch(ENDPOINT + "&distro=" + encodeURIComponent(distro), {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        signal: AbortSignal.timeout(1200),
+        body: JSON.stringify({
+          payload: {
+            hook_event_name: "session_stop",
+            session_id: event?.session_id,
+            turn_id: event?.turn_id,
+            cwd: ctx?.cwd,
+            last_assistant_message: event?.last_assistant_message,
+            transcript_path: event?.session_file,
+          },
+        }),
+      });
+    } catch {
+      // Notification delivery must never affect the agent turn.
+    }
+  });
+}
+`
+}
+
+func piWSLExtension() string {
+	return `// agent-voice-notify
+let lastMessage = "";
+
+export default function agentVoiceNotify(pi) {
+  pi.on("turn_end", async (event) => {
+    const content = event?.message?.content;
+    if (Array.isArray(content)) {
+      lastMessage = content.filter((part) => part?.type === "text" && part.text).map((part) => part.text).join("\n");
+    } else if (typeof event?.message === "string") {
+      lastMessage = event.message;
+    }
+  });
+
+  pi.on("agent_settled", async (event, ctx) => {
+    try {
+      const distro = process.env.WSL_DISTRO_NAME || "";
+      const sessionId = ctx?.sessionManager?.getSessionId?.() || "";
+      await fetch("http://127.0.0.1:38472/api/event?agent=pi&distro=" + encodeURIComponent(distro), {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        signal: AbortSignal.timeout(1200),
+        body: JSON.stringify({
+          payload: {
+            hook_event_name: "agent_settled",
+            session_id: sessionId,
+            cwd: ctx?.cwd,
+            last_assistant_message: lastMessage,
+          },
+        }),
+      });
+    } catch {
+      // Notification delivery must never affect the agent turn.
+    }
+  });
+}
+`
+}
+
+func opencodeWSLExtension() string {
+	return `// agent-voice-notify
+function lastAssistantText(messages) {
+  for (let index = messages.length - 1; index >= 0; index -= 1) {
+    const message = messages[index];
+    if (message?.info?.role !== "assistant") continue;
+    const text = (message.parts || []).filter((part) => part?.type === "text" && part.text).map((part) => part.text).join("\n").trim();
+    if (text) return text;
+  }
+  return "";
+}
+
+export const AgentVoiceNotify = async ({ client, directory }) => {
+  return {
+    event: async ({ event }) => {
+      if (event.type !== "session.idle") return;
+      const sessionID = event.properties?.sessionID;
+      if (!sessionID) return;
+      let message = "";
+      try {
+        const result = await client.session.messages({ path: { id: sessionID } });
+        const messages = result?.data ?? result ?? [];
+        message = lastAssistantText(Array.isArray(messages) ? messages : []);
+      } catch {}
+      try {
+        const distro = process.env.WSL_DISTRO_NAME || "";
+        await fetch("http://127.0.0.1:38472/api/event?agent=opencode&distro=" + encodeURIComponent(distro), {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          signal: AbortSignal.timeout(1200),
+          body: JSON.stringify({
+            payload: {
+              hook_event_name: "session.idle",
+              session_id: sessionID,
+              cwd: directory,
+              last_assistant_message: message,
+            },
+          }),
+        });
+      } catch {}
+    },
+  };
+};
+`
+}
+
+func wslDistros() []string {
 	if runtime.GOOS != "windows" {
-		return HookStatus{}
+		return nil
 	}
-	out, err := exec.Command("wsl.exe", "-e", "sh", "-lc", `test -x "$HOME/.local/bin/avn" && echo yes || echo no`).Output()
+	out, err := exec.Command("wsl.exe", "-l", "-q").Output()
 	if err != nil {
-		return HookStatus{Agent: "wsl", Label: "WSL", Installed: false, Note: "WSL 不可用"}
+		return nil
 	}
-	return HookStatus{
-		Agent:     "wsl",
-		Label:     "WSL",
-		File:      "~/.local/bin/avn",
-		Installed: strings.TrimSpace(string(out)) == "yes",
+	text := strings.ReplaceAll(string(out), "\x00", "")
+	var distros []string
+	for _, line := range strings.Split(text, "\n") {
+		line = strings.TrimSpace(strings.TrimPrefix(line, "\ufeff"))
+		if line == "" || strings.HasPrefix(strings.ToLower(line), "docker-desktop") {
+			continue
+		}
+		distros = append(distros, line)
 	}
+	return distros
 }
 
+func wslStatuses() []HookStatus {
+	if runtime.GOOS != "windows" {
+		return nil
+	}
+	var statuses []HookStatus
+	for _, distro := range wslDistros() {
+		statuses = append(statuses, wslAgentStatuses(distro)...)
+	}
+	return statuses
+}
+
+func wslAgentStatuses(distro string) []HookStatus {
+	script := `wrapper=no
+[ -x "$HOME/.local/bin/avn" ] && wrapper=yes
+echo "wrapper=$wrapper"
+has() {
+  if [ -f "$1" ] && grep -qs 'agent-voice-notify\|\.local/bin/avn' "$1"; then echo yes; else echo no; fi
+}
+check() {
+  name=$1; dir=$2; bin=$3; file=$4
+  if [ -d "$dir" ] || command -v "$bin" >/dev/null 2>&1; then
+    echo "$name=yes:$(has "$file")"
+  fi
+}
+check codex "$HOME/.codex" codex "$HOME/.codex/hooks.json"
+check claude "$HOME/.claude" claude "$HOME/.claude/settings.json"
+check gemini "$HOME/.gemini" gemini "$HOME/.gemini/settings.json"
+check copilot "$HOME/.copilot" copilot "$HOME/.copilot/hooks/agent-voice-notify.json"
+check omp "$HOME/.omp" omp "$HOME/.omp/agent/hooks/post/agent-voice-notify.ts"
+check agy "$HOME/.gemini/config" agy "$HOME/.gemini/config/hooks.json"
+check opencode "$HOME/.config/opencode" opencode "$HOME/.config/opencode/plugins/agent-voice-notify.js"
+check pi "$HOME/.pi" pi "$HOME/.pi/agent/extensions/agent-voice-notify.ts"`
+
+	out, err := exec.Command("wsl.exe", "-d", distro, "-e", "sh", "-lc", script).Output()
+	if err != nil {
+		return []HookStatus{{Agent: "wsl:" + distro, Label: "WSL", File: "~/.local/bin/avn", Note: distro, Installed: false}}
+	}
+
+	wrapper := false
+	var agents []HookStatus
+	for _, line := range strings.Split(string(out), "\n") {
+		parts := strings.SplitN(strings.TrimSpace(line), "=", 2)
+		if len(parts) != 2 {
+			continue
+		}
+		if parts[0] == "wrapper" {
+			wrapper = parts[1] == "yes"
+			continue
+		}
+		state := strings.SplitN(parts[1], ":", 2)
+		if state[0] != "yes" {
+			continue
+		}
+		agents = append(agents, HookStatus{
+			Agent:     "wsl:" + distro + ":" + parts[0],
+			Label:     agentLabel(parts[0]),
+			File:      agentHookFile(parts[0]),
+			Note:      distro,
+			Installed: len(state) > 1 && state[1] == "yes",
+		})
+	}
+
+	statuses := []HookStatus{{
+		Agent:     "wsl",
+		Label:     "包装器",
+		File:      "~/.local/bin/avn",
+		Note:      distro,
+		Installed: wrapper,
+	}}
+	return append(statuses, agents...)
+}
+
+func agentLabel(agent string) string {
+	if name := agentLabels[agent]; name != "" {
+		return name
+	}
+	return agent
+}
+
+func agentHookFile(agent string) string {
+	switch agent {
+	case "codex":
+		return "~/.codex/hooks.json"
+	case "claude":
+		return "~/.claude/settings.json"
+	case "gemini":
+		return "~/.gemini/settings.json"
+	case "copilot":
+		return "~/.copilot/hooks/agent-voice-notify.json"
+	case "omp":
+		return "~/.omp/agent/hooks/post/agent-voice-notify.ts"
+	case "agy":
+		return "~/.gemini/config/hooks.json"
+	case "opencode":
+		return "~/.config/opencode/plugins/agent-voice-notify.js"
+	case "pi":
+		return "~/.pi/agent/extensions/agent-voice-notify.ts"
+	}
+	return ""
+}
 
 func ompExtension() string {
 	return `// agent-voice-notify
@@ -235,9 +527,6 @@ export default function agentVoiceNotify(pi) {
 
 func installOMP() {
 	dir := homePath(".omp", "agent")
-	if _, err := os.Stat(dir); err != nil {
-		return
-	}
 	path := filepath.Join(dir, "hooks", "post", "agent-voice-notify.ts")
 	_ = os.MkdirAll(filepath.Dir(path), 0o755)
 	_ = os.WriteFile(path, []byte(ompExtension()), 0o644)
@@ -245,27 +534,21 @@ func installOMP() {
 
 func InstallHooks() []HookStatus {
 	_ = installJSONHook(homePath(".codex", "hooks.json"), "Stop", "codex", 10, "")
-	if _, err := os.Stat(homePath(".claude")); err == nil {
-		_ = installJSONHook(homePath(".claude", "settings.json"), "Stop", "claude", 10, "")
-	}
-	if _, err := os.Stat(homePath(".gemini")); err == nil {
-		_ = installJSONHook(homePath(".gemini", "settings.json"), "AfterAgent", "gemini", 5000, hookMarker)
-	}
-	if _, err := os.Stat(homePath(".copilot")); err == nil {
-		command := hookCommand("copilot")
-		handler := map[string]any{"type": "command", "command": command, "timeoutSec": 5}
-		if runtime.GOOS == "windows" {
-			handler = map[string]any{
-				"type":       "command",
-				"powershell": fmt.Sprintf("& '%s' 'hook' '--agent' 'copilot' '--url' 'http://127.0.0.1:38472' '--marker' '%s'", strings.ReplaceAll(executablePath(), "'", "''"), hookMarker),
-				"timeoutSec": 5,
-			}
+	_ = installJSONHook(homePath(".claude", "settings.json"), "Stop", "claude", 10, "")
+	_ = installJSONHook(homePath(".gemini", "settings.json"), "AfterAgent", "gemini", 5000, hookMarker)
+	command := hookCommand("copilot")
+	handler := map[string]any{"type": "command", "command": command, "timeoutSec": 5}
+	if runtime.GOOS == "windows" {
+		handler = map[string]any{
+			"type":       "command",
+			"powershell": fmt.Sprintf("& '%s' 'hook' '--agent' 'copilot' '--url' 'http://127.0.0.1:38472' '--marker' '%s'", strings.ReplaceAll(executablePath(), "'", "''"), hookMarker),
+			"timeoutSec": 5,
 		}
-		data := map[string]any{"version": 1, "hooks": map[string]any{"agentStop": []any{handler}}}
-		_ = writeJSONMap(homePath(".copilot", "hooks", "agent-voice-notify.json"), data)
 	}
+	data := map[string]any{"version": 1, "hooks": map[string]any{"agentStop": []any{handler}}}
+	_ = writeJSONMap(homePath(".copilot", "hooks", "agent-voice-notify.json"), data)
 	installOMP()
-	installWSLWrapper()
+	installWSL()
 	return HookStatuses()
 }
 
@@ -279,31 +562,23 @@ func HookStatuses() []HookStatus {
 	statuses = append(statuses, codex)
 
 	claude := HookStatus{Agent: "claude", Label: "Claude", File: homePath(".claude", "settings.json")}
-	if _, err := os.Stat(homePath(".claude")); err == nil {
-		claude.Installed = hookInstalled(claude.File)
-	}
+	claude.Installed = hookInstalled(claude.File)
 	statuses = append(statuses, claude)
 
 	gemini := HookStatus{Agent: "gemini", Label: "Gemini", File: homePath(".gemini", "settings.json")}
-	if _, err := os.Stat(homePath(".gemini")); err == nil {
-		gemini.Installed = hookInstalled(gemini.File)
-	}
+	gemini.Installed = hookInstalled(gemini.File)
 	statuses = append(statuses, gemini)
 
 	copilot := HookStatus{Agent: "copilot", Label: "Copilot", File: homePath(".copilot", "hooks", "agent-voice-notify.json")}
-	if _, err := os.Stat(homePath(".copilot")); err == nil {
-		copilot.Installed = hookInstalled(copilot.File)
-	}
+	copilot.Installed = hookInstalled(copilot.File)
 	statuses = append(statuses, copilot)
 
 	omp := HookStatus{Agent: "omp", Label: "OMP", File: homePath(".omp", "agent", "hooks", "post", "agent-voice-notify.ts")}
-	if _, err := os.Stat(homePath(".omp", "agent")); err == nil {
-		omp.Installed = hookInstalled(omp.File)
-	}
+	omp.Installed = hookInstalled(omp.File)
 	statuses = append(statuses, omp)
 
 	if runtime.GOOS == "windows" {
-		statuses = append(statuses, wslStatus())
+		statuses = append(statuses, wslStatuses()...)
 	}
 	return statuses
 }

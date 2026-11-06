@@ -1,11 +1,11 @@
 # Agent Voice Notify — Go / MyGo
 
-Native desktop app for local voice notifications when coding agents finish a turn. One Go binary per platform, no Node runtime, no terminal window, no cgo.
+Desktop app for local voice notifications when coding agents finish a turn. The settings window is a WebView showing a compact local Metro console; one Go binary per platform, no Node runtime, no terminal window, no cgo.
 
 ## What it does
 
-- Runs in the tray / menu bar and keeps a native settings window.
-- Receives turn-end events from Codex, Gemini, Copilot, OMP and the WSL wrapper.
+- Runs in the tray / menu bar and keeps a settings window backed by the local web console.
+- Receives turn-end events from Codex, Claude, Gemini, Copilot, OMP, OpenCode, Pi and Antigravity on Windows and inside WSL.
 - Deduplicates and coalesces events, then asks DeepSeek `deepseek-flash` for a short Chinese summary.
 - Speaks the result through Edge TTS, with Windows SAPI / macOS `say` as the offline fallback.
 - Plays audio through MyGo's pure-Go audio package; no `ffplay` or external player.
@@ -36,7 +36,7 @@ Or run `..\scripts\build-go.ps1` / `..\scripts\build-go.ps1 -Mac`.
 
 ## Run
 
-Double-click `avn.exe`. It starts the daemon in-process, opens the native window, and stays in the tray. Closing the window hides it; quitting the terminal that launched it has no effect because the app is a GUI-subsystem binary.
+Double-click `avn.exe`. It starts the daemon in-process, opens the WebView console, and stays in the tray. Closing the window hides it; quitting the terminal that launched it has no effect because the app is a GUI-subsystem binary. The console is also at `http://127.0.0.1:38472/`.
 
 Autostart is registered through MyGo's login item (`HKCU\Software\Microsoft\Windows\CurrentVersion\Run` on Windows). The tray menu can turn it off.
 
@@ -45,14 +45,15 @@ Autostart is registered through MyGo's login item (`HKCU\Software\Microsoft\Wind
 `avn.exe install` writes:
 
 - Codex `~/.codex/hooks.json` (`Stop`)
+- Claude `~/.claude/settings.json` (`Stop`)
 - Gemini `~/.gemini/settings.json` (`AfterAgent`)
 - Copilot `~/.copilot/hooks/agent-voice-notify.json` (`agentStop`)
 - OMP `~/.omp/agent/hooks/post/agent-voice-notify.ts` (`session_stop`)
-- WSL `~/.local/bin/avn` wrapper, so existing WSL hooks call the Go binary
+- Each WSL distro: `~/.local/bin/avn` wrapper plus per-agent hooks for Codex, Claude, Gemini, Copilot, OMP, Antigravity, Pi and OpenCode
 
 Codex still needs a one-time `/hooks` approval after the hook file changes.
 
-OpenCode, Pi and Antigravity WSL extensions from the previous installer keep posting to the same local HTTP endpoint; they do not depend on Node.
+The WSL extensions post to the same local HTTP endpoint and do not depend on Node.
 
 ## macOS
 
@@ -66,7 +67,8 @@ Cross-compiled unsigned builds are produced with:
 
 ## Layout
 
-- `main.go` — MyGo app, native UI, tray, hook CLI
+- `main.go` — MyGo app, WebView, tray, hook CLI
+- `web/index.html` — embedded Metro console
 - `daemon.go` — HTTP API
 - `normalize.go` — hook payload normalisation and transcript reading
 - `announcer.go` / `policy.go` — dedupe, coalesce, wording

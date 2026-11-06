@@ -1,13 +1,13 @@
 # Agent Voice Notify
 
-Native Go/MyGo desktop app: when a coding agent finishes a turn, it speaks the agent, project and a short Chinese summary through the default audio device. One Go binary per platform; no Node runtime, no terminal window, no cgo.
+Go/MyGo desktop app with an embedded WebView console: when a coding agent finishes a turn, it speaks the agent, project and a short Chinese summary through the default audio device. One Go binary per platform; no Node runtime, no terminal window, no cgo.
 
 ## Run
 
 - **Windows**: build once, then double-click `goapp\avn.exe`. It is a Windows GUI-subsystem binary, so there is no console window and closing any terminal does not stop it. It lives in the tray and registers itself for login startup.
 - **macOS**: unsigned builds are in `goapp\dist\Agent-Voice-Notify-macos-*-unsigned.tar.gz`. They are not signed or notarized; allow them in System Settings or right-click → Open.
 
-The native window contains: notification on/off, volume, rate, verbosity, trigger, DeepSeek summary settings (API key visible), hook status, and recent announcements.
+The window shows a compact Metro-style console served locally by the daemon: notification on/off, volume, speech rate (1.0x–2.0x, default 1.5x), verbosity, trigger, DeepSeek summary settings (API key visible), per-agent hook status, and recent announcements. The same page is available at `http://127.0.0.1:38472/`.
 
 ## Build
 
@@ -30,9 +30,7 @@ It stops `avn.exe` (the build cannot overwrite a running exe), rebuilds, and sta
 
 ## Hooks
 
-The Go installer writes Codex, Gemini, Copilot, OMP and the WSL wrapper. After `hooks.json` changes, Codex invalidates hook trust: open Codex, run `/hooks`, approve the entries (including the existing tty7 hooks), then restart Codex. The app's Hooks card shows this warning until approval.
-
-OpenCode / Pi / Antigravity WSL extensions post to the same local HTTP endpoint and do not need Node.
+The installer writes all detected Windows hooks (Codex, Claude, Gemini, Copilot, OMP) and, for each WSL distro, a `~/.local/bin/avn` wrapper plus per-agent hooks for Codex, Claude, Gemini, Copilot, OMP, Antigravity, Pi and OpenCode. Codex invalidates hook trust after `hooks.json` changes: open Codex, run `/hooks`, approve the entries, then restart. The app's Hooks tile shows this warning until approval. WSL Codex needs the same approval once inside WSL.
 
 ## Summary and TTS
 
