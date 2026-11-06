@@ -1,0 +1,377 @@
+package main
+
+import (
+	"encoding/json"
+	"os"
+	"path/filepath"
+	"runtime"
+	"strconv"
+	"strings"
+	"time"
+)
+
+func firstString(m map[string]any, keys ...string) string {
+	for _, key := range keys {
+		v, ok := m[key]
+		if !ok || v == nil {
+			continue
+		}
+		switch x := v.(type) {
+		case string:
+			if strings.TrimSpace(x) != "" {
+				return strings.TrimSpace(x)
+			}
+		case float64:
+			return strconv.FormatFloat(x, 'f', -1, 64)
+		case json.Number:
+			return x.String()
+		}
+	}
+	return ""
+}
+
+func firstNumber(m map[string]any, keys ...string) float64 {
+	for _, key := range keys {
+		if v, ok := m[key].(float64); ok {
+			return v
+		}
+	}
+	return 0
+}
+
+func firstBool(m map[string]any, keys ...string) (bool, bool) {
+	for _, key := range keys {
+		if v, ok := m[key].(bool); ok {
+			return v, true
+		}
+	}
+	return false, false
+}
+
+func textFromNode(v any) string {
+	switch x := v.(type) {
+	case nil:
+		return ""
+	case string:
+		return x
+	case []any:
+		var parts []string
+		for _, item := range x {
+			if s := textFromNode(item); strings.TrimSpace(s) != "" {
+				parts = append(parts, s)
+			}
+		}
+		return strings.Join(parts, "\n")
+	case map[string]any:
+		for _, key := range []string{"text", "message", "content", "last_agent_message"} {
+			if s, ok := x[key].(string); ok && strings.TrimSpace(s) != "" {
+				return s
+			}
+		}
+		for _, key := range []string{"content", "parts"} {
+			if arr, ok := x[key].([]any); ok {
+				if s := textFromNode(arr); strings.TrimSpace(s) != "" {
+					return s
+				}
+			}
+		}
+	}
+	return ""
+}
+
+func toReadablePath(p, distro string) string {
+	if runtime.GOOS == "windows" && strings.HasPrefix(p, "/") && distro != "" {
+		return `\\wsl.localhost\` + distro + strings.ReplaceAll(p, "/", `\`)
+	}
+	return p
+}
+
+func projectName(cwd, distro string, aliases map[string]string) string {
+	cwd = strings.TrimSpace(cwd)
+	if cwd == "" {
+		return "unknown"
+	}
+	dir := toReadablePath(cwd, distro)
+	for i := 0; i < 16; i++ {
+		if _, err := os.Stat(filepath.Join(dir, ".git")); err == nil {
+			name := filepath.Base(dir)
+			if alias := aliases[name]; alias != "" {
+				return alias
+			}
+			return name
+		}
+		parent := filepath.Dir(dir)
+		if parent == dir || parent == "." {
+			break
+		}
+		dir = parent
+	}
+	name := filepath.Base(strings.TrimRight(cwd, `/\`))
+	if alias := aliases[name]; alias != "" {
+		return alias
+	}
+	if name == "" || name == "." {
+		return "unknown"
+	}
+	return name
+}
+
+func isQuestion(text string) bool {
+	text = strings.TrimSpace(text)
+	return strings.HasSuffix(text, "?") || strings.HasSuffix(text, "？")
+}
+
+func classifyKind(eventName string, payload map[string]any) string {
+	name := strings.ToLower(strings.NewReplacer("_", "", "-", "", " ", "").Replace(eventName))
+	if firstString(payload, "terminationReason") == "ERROR" {
+		return "error"
+	}
+	if s := firstString(payload, "error"); s != "" {
+		return "error"
+	}
+	if strings.Contains(name, "subagent") {
+		return "subagent_end"
+	}
+	if strings.Contains(name, "error") || strings.Contains(name, "failed") || strings.Contains(name, "failure") {
+		return "error"
+	}
+	if strings.Contains(name, "permission") || strings.Contains(name, "notification") || strings.Contains(name, "blocked") || strings.Contains(name, "waiting") {
+		return "blocked"
+	}
+	if strings.Contains(name, "sessionstart") {
+		return "session_start"
+	}
+	if strings.Contains(name, "sessionend") {
+		return "session_end"
+	}
+	return "turn_end"
+}
+
+func readTail(path string, maxBytes int64) []byte {
+	f, err := os.Open(path)
+	if err != nil {
+		return nil
+	}
+	defer f.Close()
+	stat, err := f.Stat()
+	if err != nil {
+		return nil
+	}
+	start := stat.Size() - maxBytes
+	if start < 0 {
+		start = 0
+	}
+	if _, err := f.Seek(start, 0); err != nil {
+		return nil
+	}
+	buf := make([]byte, stat.Size()-start)
+	n, _ := f.Read(buf)
+	return buf[:n]
+}
+
+func parseTimeValue(v any) int64 {
+	switch x := v.(type) {
+	case string:
+		if t, err := time.Parse(time.RFC3339Nano, x); err == nil {
+			return t.UnixMilli()
+		}
+	case float64:
+		if x < 1e12 {
+			return int64(x * 1000)
+		}
+		return int64(x)
+	}
+	return 0
+}
+
+func assistantText(object map[string]any) string {
+	payload := object
+	if p, ok := object["payload"].(map[string]any); ok {
+		payload = p
+	}
+	typ := firstString(object, "type")
+	if typ == "" {
+		typ = firstString(payload, "type")
+	}
+	role := firstString(object, "role")
+	if role == "" {
+		if msg, ok := object["message"].(map[string]any); ok {
+			role = firstString(msg, "role")
+		}
+	}
+	if role == "" {
+		role = firstString(payload, "role")
+	}
+	if typ == "task_complete" {
+		return firstString(payload, "last_agent_message")
+	}
+	if typ == "agent_message" {
+		return firstString(payload, "message")
+	}
+	if role == "assistant" || typ == "assistant" {
+		if msg, ok := object["message"]; ok {
+			if s := textFromNode(msg); s != "" {
+				return s
+			}
+		}
+		return textFromNode(payload)
+	}
+	if role == "model" || typ == "gemini" {
+		return textFromNode(object)
+	}
+	return ""
+}
+
+func readTranscript(path, distro string) (message, excerpt string, start int64) {
+	path = toReadablePath(path, distro)
+	data := readTail(path, 2*1024*1024)
+	if len(data) == 0 {
+		return "", "", 0
+	}
+	lines := strings.Split(string(data), "\n")
+	var excerptParts []string
+	for i := len(lines) - 1; i >= 0; i-- {
+		line := strings.TrimSpace(lines[i])
+		if line == "" {
+			continue
+		}
+		var object map[string]any
+		if json.Unmarshal([]byte(line), &object) != nil {
+			continue
+		}
+		if message == "" {
+			message = strings.TrimSpace(assistantText(object))
+		}
+		payload := object
+		if p, ok := object["payload"].(map[string]any); ok {
+			payload = p
+		}
+		typ := firstString(payload, "type")
+		role := firstString(object, "role")
+		if typ == "task_started" {
+			if t := parseTimeValue(object["timestamp"]); t > 0 && start == 0 {
+				start = t
+			}
+		}
+		if typ == "USER_INPUT" || (firstString(object, "source") == "USER_EXPLICIT") {
+			if t := parseTimeValue(object["created_at"]); t > 0 {
+				start = t
+			}
+		}
+		if role == "user" && start == 0 {
+			start = parseTimeValue(object["timestamp"])
+		}
+	}
+	for i := len(lines) - 1; i >= 0 && len(excerptParts) < 40; i-- {
+		line := strings.TrimSpace(lines[i])
+		if line == "" {
+			continue
+		}
+		var object map[string]any
+		if json.Unmarshal([]byte(line), &object) != nil {
+			continue
+		}
+		payload := object
+		if p, ok := object["payload"].(map[string]any); ok {
+			payload = p
+		}
+		if s := strings.TrimSpace(textFromNode(payload)); s != "" {
+			excerptParts = append([]string{truncate(s, 800)}, excerptParts...)
+		}
+	}
+	return message, truncate(strings.Join(excerptParts, "\n"), 5000), start
+}
+
+func truncate(s string, max int) string {
+	runes := []rune(s)
+	if len(runes) <= max {
+		return s
+	}
+	return string(runes[:max])
+}
+
+func Normalize(agent string, root map[string]any, distro, cwd, eventOverride string) (Event, string) {
+	payload := root
+	if p, ok := root["payload"].(map[string]any); ok {
+		if _, hasSession := root["session_id"]; !hasSession {
+			if _, hasCwd := root["cwd"]; !hasCwd {
+				payload = p
+			}
+		}
+	}
+	if active, ok := firstBool(payload, "stop_hook_active"); ok && active {
+		return Event{}, "stop_hook_active"
+	}
+	if idle, ok := firstBool(payload, "fullyIdle"); ok && !idle {
+		return Event{}, "background-tasks-running"
+	}
+	if firstString(payload, "terminationReason") == "USER_CANCELED" {
+		return Event{}, "user-canceled"
+	}
+
+	eventName := eventOverride
+	if eventName == "" {
+		eventName = firstString(payload, "hook_event_name", "event_name", "eventName", "event", "type")
+	}
+	kind := classifyKind(eventName, payload)
+	sessionID := firstString(payload, "session_id", "sessionId", "thread_id", "threadId", "conversation_id", "conversationId")
+	turnID := firstString(payload, "turn_id", "turnId", "message_id", "messageId", "response_id", "responseId", "request_id", "generation_id", "executionNum")
+	cwdValue := firstString(payload, "cwd", "workspace", "workspace_path", "working_directory", "project_path", "projectPath", "root")
+	if cwdValue == "" {
+		if paths, ok := payload["workspacePaths"].([]any); ok && len(paths) > 0 {
+			cwdValue, _ = paths[0].(string)
+		}
+	}
+	if cwdValue == "" {
+		cwdValue = cwd
+	}
+	transcript := firstString(payload, "transcript_path", "transcriptPath", "transcript")
+
+	rawMessage := ""
+	for _, key := range []string{"last_assistant_message", "lastAssistantMessage", "assistant_message", "prompt_response", "response", "message", "text"} {
+		if v, ok := payload[key]; ok {
+			if s := textFromNode(v); strings.TrimSpace(s) != "" {
+				rawMessage = strings.TrimSpace(s)
+				break
+			}
+		}
+	}
+	message, excerpt, start := readTranscript(transcript, distro)
+	if rawMessage != "" {
+		message = rawMessage
+	}
+	if message != "" {
+		excerpt = ""
+	}
+
+	state := "completed"
+	if kind == "error" {
+		state = "error"
+	} else if agent == "agy" {
+		state = "completed"
+	} else if isQuestion(message) {
+		state = "blocked"
+	}
+
+	duration := int64(0)
+	if start > 0 {
+		duration = time.Now().UnixMilli() - start
+		if duration < 0 {
+			duration = 0
+		}
+	}
+
+	return Event{
+		TS:         time.Now().UnixMilli(),
+		Agent:      agent,
+		Distro:     distro,
+		Project:    projectName(cwdValue, distro, loadConfig().ProjectAliases),
+		Kind:       kind,
+		State:      state,
+		SessionID:  sessionID,
+		TurnID:     turnID,
+		Message:    message,
+		Excerpt:    excerpt,
+		DurationMs: duration,
+	}, ""
+}

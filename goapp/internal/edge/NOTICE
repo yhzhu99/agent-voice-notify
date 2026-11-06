@@ -1,0 +1,4 @@
+This package is derived from github.com/wujunwei928/edge-tts-go v0.0.2
+(MIT, see LICENSE). It was modified to use the Sec-MS-GEC v2 token, the
+Edge 143 version string and the current endpoint behaviour, based on
+rany2/edge-tts and the msedge-tts npm package.

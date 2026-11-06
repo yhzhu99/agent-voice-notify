@@ -1,6 +1,16 @@
 # Agent Voice Notify
 
+> **Native Go/MyGo app (current):** the product is now `goapp/` — one Go binary per platform, native UI, no Node runtime and no terminal window.
+>
+> - Windows: double-click `goapp/avn.exe` (built with the Windows GUI subsystem; no black console, independent of any terminal).
+> - macOS: unsigned builds in `goapp/dist/*-unsigned.tar.gz`; not signed/notarized.
+> - Build: `scripts/build-go.ps1` (Windows) or `scripts/build-go.ps1 -Mac`.
+> - Details: [`goapp/README.md`](goapp/README.md).
+>
+> The Node implementation documented below is the legacy version and will be removed after Go parity is verified.
+
 本地常驻的语音通知服务：任何 coding agent 完成一轮任务时，把 **agent、项目、一句话摘要** 读出来。声音走当前 Windows 默认音频设备，蓝牙连哪个就从哪个出，不依赖小米云或小爱账号。
+
 
 ## 它是怎么工作的
 
