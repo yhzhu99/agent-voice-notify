@@ -110,7 +110,7 @@ func summarize(event Event, cfg Config) (string, error) {
 			{
 				"role": "system",
 				"content": fmt.Sprintf(
-					"你是 coding agent 的任务完成播报器。根据工作记录，用不超过 %d 个汉字总结 agent 实际完成了什么。规则：不要复述用户的请求；不要输出 markdown、代码、URL、文件路径列表；不要输出“摘要：”之类的前缀；只输出一句中文摘要。",
+					"你是 coding agent 的任务完成播报器。根据工作记录，用不超过 %d 个汉字总结 agent 实际完成了什么。规则：无论工作记录使用什么语言，始终用简体中文回复；不要复述用户的请求；不要输出 markdown、代码、URL、文件路径列表；不要输出“摘要：”之类的前缀；只输出一句中文摘要。",
 					maxChars,
 				),
 			},

@@ -217,133 +217,129 @@ func (a *appState) view(c *ui.Context) {
 	events := a.store.Recent(20)
 	t := c.Theme()
 
-	fieldLabel := func(text string) {
-		ui.Text(c, text).FontSize(12).TextColor(t.TextMuted)
-	}
-	section := func(title string) {
-		ui.Text(c, title).FontSize(15).Bold().Padding(0, 8)
-	}
-	// full gives a control the width left after a 24 DIP gutter on the right,
-	// independent of the window's DPI or the scroll's content width.
 	rowWidth := a.viewport - 80
 	if rowWidth < 480 {
 		rowWidth = 480
 	}
-	full := func(build func()) {
-		ui.Row(c).Width(rowWidth).Children(func() {
-			build()
-			ui.Box(c).Width(24)
+	fieldLabel := func(text string) {
+		ui.Text(c, text).FontSize(12).TextColor(t.TextMuted)
+	}
+	card := func(title string, body func()) {
+		ui.Column(c).Width(rowWidth).Padding(16).Gap(8).Radius(12).Background(t.Surface).Border(1, t.Border).Children(func() {
+			ui.Text(c, title).FontSize(15).Bold()
+			body()
 		})
 	}
 
-	ui.Scroll(c).Grow(1).Padding(40).Gap(10).Children(func() {
-		ui.Text(c, "Agent Voice Notify").FontSize(22).Bold()
-		ui.Textf(c, "队列 %d · %s", queue, engineLabel(ttsStatus)).FontSize(12).TextColor(t.TextMuted)
-		if paused(cfg) {
-			ui.Text(c, "已暂停播报").FontSize(12).TextColor(t.Warning)
-		}
+	ui.Scroll(c).Grow(1).Padding(40).Gap(14).Children(func() {
+		ui.Column(c).Width(rowWidth).Gap(3).Children(func() {
+			ui.Text(c, "Agent Voice Notify").FontSize(22).Bold()
+			ui.Textf(c, "队列 %d · %s", queue, engineLabel(ttsStatus)).FontSize(12).TextColor(t.TextMuted)
+			if paused(cfg) {
+				ui.Text(c, "已暂停播报").FontSize(12).TextColor(t.Warning)
+			}
+		})
 
-		section("通知")
-		fieldLabel("启用通知")
-		enabledChanged := ui.Switch(c, &a.ui.enabled).Label("启用通知").Changed()
-		fieldLabel(fmt.Sprintf("音量  %.0f", a.ui.volume))
-		volumeChanged := false
-		full(func() {
-			volumeChanged = ui.Slider(c, &a.ui.volume, 0, 100).Label("音量").Grow(1).Changed()
-		})
-		fieldLabel(fmt.Sprintf("语速  %.1f", a.ui.rate))
-		rateChanged := false
-		full(func() {
-			rateChanged = ui.Slider(c, &a.ui.rate, -5, 5).Label("语速").Grow(1).Changed()
-		})
-		fieldLabel("试听")
-		full(func() {
-			ui.TextInput(c, &a.ui.testText).Placeholder("试听文本，留空用默认").Grow(1)
-		})
-		ui.Row(c).Gap(8).Children(func() {
-			if ui.PrimaryButton(c, "试听").Clicked() {
-				a.testSpeech()
+		card("通知", func() {
+			changed := false
+			fieldLabel("启用通知")
+			ui.Row(c).Children(func() {
+				if ui.Switch(c, &a.ui.enabled).Label("启用通知").Changed() {
+					changed = true
+				}
+			})
+			fieldLabel(fmt.Sprintf("音量  %.0f", a.ui.volume))
+			if ui.Slider(c, &a.ui.volume, 0, 100).Label("音量").Changed() {
+				changed = true
 			}
-			if ui.Button(c, "暂停 30 分钟").Clicked() {
-				a.pause(30)
+			fieldLabel(fmt.Sprintf("语速  %.1f", a.ui.rate))
+			if ui.Slider(c, &a.ui.rate, -5, 5).Label("语速").Changed() {
+				changed = true
 			}
-			if ui.Button(c, "恢复").Clicked() {
-				a.pause(0)
+			fieldLabel("试听")
+			ui.TextInput(c, &a.ui.testText).Placeholder("试听文本，留空用默认")
+			ui.Row(c).Gap(8).Children(func() {
+				if ui.PrimaryButton(c, "试听").Clicked() {
+					a.testSpeech()
+				}
+				if ui.Button(c, "暂停 30 分钟").Clicked() {
+					a.pause(30)
+				}
+				if ui.Button(c, "恢复").Clicked() {
+					a.pause(0)
+				}
+			})
+			if warning := engineWarning(ttsStatus); warning != "" {
+				ui.Text(c, warning).FontSize(11).TextColor(t.Warning)
+			}
+			if changed {
+				a.applyUI()
 			}
 		})
-		if warning := engineWarning(ttsStatus); warning != "" {
-			ui.Text(c, warning).FontSize(11).TextColor(t.Warning)
-		}
 
-		ui.Divider(c)
-		section("播报与摘要")
-		fieldLabel("详略")
-		verbosityChanged := false
-		full(func() {
-			verbosityChanged = ui.Select(c, &a.ui.verbosity, verbosityLabels).Label("详略").Grow(1).Changed()
+		card("播报与摘要", func() {
+			changed := false
+			fieldLabel("详略")
+			if ui.Select(c, &a.ui.verbosity, verbosityLabels).Label("详略").Changed() {
+				changed = true
+			}
+			fieldLabel("触发")
+			if ui.Select(c, &a.ui.trigger, triggerLabels).Label("触发").Changed() {
+				changed = true
+			}
+			fieldLabel("摘要")
+			if ui.Select(c, &a.ui.summaryMode, summaryLabels).Label("摘要").Changed() {
+				changed = true
+			}
+			fieldLabel("模型")
+			if ui.TextInput(c, &a.ui.summaryModel).Placeholder("deepseek-flash").Changed() {
+				changed = true
+			}
+			fieldLabel("API Key")
+			if ui.TextInput(c, &a.ui.summaryKey).Placeholder("sk-...").Changed() {
+				changed = true
+			}
+			ui.Text(c, "摘要只读取最后一条回复或 transcript 工作记录，不会复述你的 prompt。").FontSize(11).TextColor(t.TextMuted)
+			if changed {
+				a.applyUI()
+			}
 		})
-		fieldLabel("触发")
-		triggerChanged := false
-		full(func() {
-			triggerChanged = ui.Select(c, &a.ui.trigger, triggerLabels).Label("触发").Grow(1).Changed()
-		})
-		fieldLabel("摘要")
-		summaryModeChanged := false
-		full(func() {
-			summaryModeChanged = ui.Select(c, &a.ui.summaryMode, summaryLabels).Label("摘要").Grow(1).Changed()
-		})
-		fieldLabel("模型")
-		modelChanged := false
-		full(func() {
-			modelChanged = ui.TextInput(c, &a.ui.summaryModel).Placeholder("deepseek-flash").Grow(1).Changed()
-		})
-		fieldLabel("API Key")
-		keyChanged := false
-		full(func() {
-			keyChanged = ui.TextInput(c, &a.ui.summaryKey).Placeholder("sk-...").Grow(1).Changed()
-		})
-		ui.Text(c, "摘要只读取最后一条回复或 transcript 工作记录，不会复述你的 prompt。").FontSize(11).TextColor(t.TextMuted)
-		if enabledChanged || volumeChanged || rateChanged || verbosityChanged || triggerChanged || summaryModeChanged || modelChanged || keyChanged {
-			a.applyUI()
-		}
 
-		ui.Divider(c)
-		section("Hooks")
-		installed := 0
-		for _, hook := range hooks {
-			if hook.Installed {
-				installed++
+		card("Hooks", func() {
+			installed := 0
+			for _, hook := range hooks {
+				if hook.Installed {
+					installed++
+				}
 			}
-		}
-		ui.Textf(c, "%d 个已安装", installed).FontSize(12)
-		for _, hook := range hooks {
-			if !hook.Installed && hook.Note == "" {
-				continue
+			ui.Textf(c, "%d 个已安装", installed).FontSize(12)
+			for _, hook := range hooks {
+				if !hook.Installed && hook.Note == "" {
+					continue
+				}
+				line := hook.Label
+				if hook.Installed {
+					line += " · 已安装"
+				} else {
+					line += " · 未安装"
+				}
+				if hook.Note != "" {
+					line += " · " + hook.Note
+				}
+				color := t.TextMuted
+				if hook.Note != "" {
+					color = t.Warning
+				}
+				ui.Text(c, line).FontSize(11).TextColor(color)
 			}
-			line := hook.Label
-			if hook.Installed {
-				line += " · 已安装"
-			} else {
-				line += " · 未安装"
+			if ui.Button(c, "安装 / 修复 Hooks").Clicked() {
+				go func() {
+					a.setHooks(InstallHooks())
+				}()
 			}
-			if hook.Note != "" {
-				line += " · " + hook.Note
-			}
-			color := t.TextMuted
-			if hook.Note != "" {
-				color = t.Warning
-			}
-			ui.Text(c, line).FontSize(11).TextColor(color)
-		}
-		if ui.Button(c, "安装 / 修复 Hooks").Clicked() {
-			go func() {
-				a.setHooks(InstallHooks())
-			}()
-		}
+		})
 
-		ui.Divider(c)
-		section("最近播报")
-		full(func() {
+		card("最近播报", func() {
 			ui.List(c, nil, len(events), func(i int) {
 				event := events[i]
 				ui.Column(c).Gap(2).Padding(4, 6).Children(func() {
@@ -354,7 +350,7 @@ func (a *appState) view(c *ui.Context) {
 					})
 					ui.Text(c, truncate(event.Text, 180)).FontSize(12)
 				})
-			}).Height(240).Grow(1).Children(func() {
+			}).Height(240).Children(func() {
 				if len(events) == 0 {
 					ui.Text(c, "还没有播报").TextColor(t.TextMuted).Padding(8)
 				}

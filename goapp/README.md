@@ -74,5 +74,3 @@ Cross-compiled unsigned builds are produced with:
 - `tts.go` — Edge TTS, SAPI/`say` fallback, MyGo audio
 - `hooks.go` — idempotent hook installation
 - `internal/edge` — vendored Edge TTS client with the Sec-MS-GEC v2 token
-
-The Node implementation in the repository root is the legacy version and will be removed after Go parity is verified.

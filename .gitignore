@@ -4,9 +4,6 @@ node_modules/
 tmp/
 audio/
 
-launcher.json
-agent-voice-notify.exe
-
 goapp/avn.exe
 goapp/avn-test.exe
 goapp/avn-debug.exe
