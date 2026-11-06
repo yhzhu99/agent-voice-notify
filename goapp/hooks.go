@@ -121,12 +121,22 @@ func hookInstalled(path string) bool {
 }
 
 func codexNote() string {
-	data, err := os.ReadFile(homePath(".codex", "config.toml"))
+	hooksPath := homePath(".codex", "hooks.json")
+	configPath := homePath(".codex", "config.toml")
+	hooksInfo, hooksErr := os.Stat(hooksPath)
+	configInfo, configErr := os.Stat(configPath)
+	if hooksErr != nil {
+		return ""
+	}
+	if configErr != nil || hooksInfo.ModTime().After(configInfo.ModTime()) {
+		return "hooks 已改动，需在 Codex /hooks 批准"
+	}
+	data, err := os.ReadFile(configPath)
 	if err != nil {
 		return "改过 hooks 后需在 Codex /hooks 批准"
 	}
 	trusted := strings.Count(string(data), "hooks.json:stop:")
-	hooksFile := readJSONMap(homePath(".codex", "hooks.json"))
+	hooksFile := readJSONMap(hooksPath)
 	hooks, _ := hooksFile["hooks"].(map[string]any)
 	groups, _ := hooks["Stop"].([]any)
 	if trusted >= len(groups) {
