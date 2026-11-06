@@ -195,10 +195,11 @@ function renderHooks(agents) {
   $("hookCount").textContent = `Windows ${count(win)}/${win.length} · WSL ${count(wsl)}/${wsl.length} · 绿点=已安装，灰点=未安装`;
   const line = (a) => `<span class="hookline" title="${a.installed ? "已安装" : "未安装"}"><span class="dot ${a.installed ? "" : "off"}"></span><span>${esc(a.label || a.agent)}</span>${a.installed ? "" : '<span class="missing">未安装</span>'}</span>`;
   $("winHooks").innerHTML = win.length ? win.map(line).join("") : `<div class="empty">未检测到</div>`;
+  const multipleDistros = new Set(wsl.map(a => a.note || "")).size > 1;
   let html = "";
   let last = "";
   for (const a of wsl) {
-    if (a.note !== last) { html += `<div class="hookdistro">${esc(a.note || "")}</div>`; last = a.note; }
+    if (multipleDistros && a.note !== last) { html += `<div class="hookdistro">${esc(a.note || "")}</div>`; last = a.note; }
     html += line(a);
   }
   $("wslHooks").innerHTML = html || `<div class="empty">未检测到 WSL</div>`;
