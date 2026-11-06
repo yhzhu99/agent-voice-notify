@@ -109,14 +109,24 @@ func summarize(event Event, cfg Config) (string, error) {
 		"messages": []map[string]string{
 			{
 				"role": "system",
-				"content": fmt.Sprintf(
-					"你是 coding agent 的任务完成播报器。根据工作记录，用不超过 %d 个汉字总结 agent 实际完成了什么。规则：无论工作记录使用什么语言，始终用简体中文回复；不要复述用户的请求；不要输出 markdown、代码、URL、文件路径列表；不要输出“摘要：”之类的前缀；只输出一句中文摘要。",
-					maxChars,
-				),
+				"content": fmt.Sprintf(`你是 coding agent 的完成播报器。根据“用户这次的问题/要求”和“agent 的最后回复/工作记录”，用不超过 %d 个汉字说清楚这次交互的结果。
+规则：
+- 无论材料是什么语言，始终用简体中文。
+- 如果是开发/修改：概括实际完成的结果（改了什么、验证了什么），不要复述用户请求。
+- 如果是问答、解释、身份介绍或方案讨论：概括 agent 给出的答案、结论或能力，不要说“未执行开发任务”。
+- 如果 agent 在等用户确认：概括它在等什么。
+- 只有材料明确失败/拒绝时才说未完成或失败，并给出原因；不要猜测。
+- 语气直接、中性、不防御；不要解释摘要器本身。
+- 不要输出 markdown、代码、URL、文件路径列表、前缀，不要用问号结尾，只输出一句话。
+示例：
+用户问“who are you / what can you do”，agent 介绍自己是 Codex 和能做什么。
+摘要：介绍了 Codex 的定位和可执行能力。
+用户要求修复登录跳转，agent 修复并补了 3 个测试。
+摘要：修复了登录跳转并补了三个回归测试。`, maxChars),
 			},
 			{
 				"role":    "user",
-				"content": fmt.Sprintf("agent: %s\n项目: %s\n工作记录:\n%s", event.Agent, event.Project, material),
+				"content": fmt.Sprintf("agent: %s\n项目: %s\n用户这次的问题/要求（仅作上下文，不要复述）：\n%s\n\nagent 的最后回复/工作记录：\n%s", event.Agent, event.Project, event.UserMessage, material),
 			},
 		},
 		"max_tokens":  120,

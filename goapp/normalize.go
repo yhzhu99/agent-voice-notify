@@ -282,6 +282,70 @@ func readTranscript(path, distro string) (message, excerpt string, start int64) 
 	return message, truncate(strings.Join(excerptParts, "\n"), 5000), start
 }
 
+func readTranscriptUser(path, distro string) string {
+	if path == "" {
+		return ""
+	}
+	data := readTail(toReadablePath(path, distro), 512*1024)
+	if len(data) == 0 {
+		return ""
+	}
+	lines := strings.Split(string(data), "\n")
+	for i := len(lines) - 1; i >= 0; i-- {
+		line := strings.TrimSpace(lines[i])
+		if line == "" {
+			continue
+		}
+		var object map[string]any
+		if json.Unmarshal([]byte(line), &object) != nil {
+			continue
+		}
+		payload := object
+		if p, ok := object["payload"].(map[string]any); ok {
+			payload = p
+		}
+		if firstString(payload, "type") == "user_message" {
+			if text := firstString(payload, "message"); text != "" {
+				return truncate(text, 1000)
+			}
+		}
+		if firstString(object, "source") == "USER_EXPLICIT" && firstString(object, "type") == "USER_INPUT" {
+			if text := textFromNode(object); text != "" {
+				return truncate(text, 1000)
+			}
+		}
+		role := firstString(object, "role")
+		message, _ := object["message"].(map[string]any)
+		if role == "" && message != nil {
+			role = firstString(message, "role")
+		}
+		if role != "user" {
+			continue
+		}
+		if message != nil {
+			if content, ok := message["content"].([]any); ok {
+				hasText := false
+				for _, part := range content {
+					if partMap, ok := part.(map[string]any); ok && firstString(partMap, "type") == "text" {
+						hasText = true
+						break
+					}
+				}
+				if !hasText {
+					continue
+				}
+			}
+			if text := textFromNode(message); text != "" {
+				return truncate(text, 1000)
+			}
+		}
+		if text := textFromNode(payload); text != "" {
+			return truncate(text, 1000)
+		}
+	}
+	return ""
+}
+
 func truncate(s string, max int) string {
 	runes := []rune(s)
 	if len(runes) <= max {
@@ -337,6 +401,10 @@ func Normalize(agent string, root map[string]any, distro, cwd, eventOverride str
 		}
 	}
 	message, excerpt, start := readTranscript(transcript, distro)
+	userMessage := firstString(payload, "lastUserInput", "last_user_input", "prompt", "user_message")
+	if userMessage == "" {
+		userMessage = readTranscriptUser(transcript, distro)
+	}
 	if rawMessage != "" {
 		message = rawMessage
 	}
@@ -370,8 +438,9 @@ func Normalize(agent string, root map[string]any, distro, cwd, eventOverride str
 		State:      state,
 		SessionID:  sessionID,
 		TurnID:     turnID,
-		Message:    message,
-		Excerpt:    excerpt,
+		Message:     message,
+		UserMessage: truncate(userMessage, 1000),
+		Excerpt:     excerpt,
 		DurationMs: duration,
 	}, ""
 }

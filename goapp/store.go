@@ -19,8 +19,9 @@ type Event struct {
 	State      string `json:"state"`
 	SessionID  string `json:"sessionId"`
 	TurnID     string `json:"turnId"`
-	Message    string `json:"message"`
-	Excerpt    string `json:"-"`
+	Message     string `json:"message"`
+	UserMessage string `json:"-"`
+	Excerpt     string `json:"-"`
 	Text       string `json:"text"`
 	Speech     string `json:"speech"`
 	Reason     string `json:"reason"`

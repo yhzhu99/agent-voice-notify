@@ -20,6 +20,14 @@ Requires Go 1.27.3+.
 
 Details: [`goapp/README.md`](goapp/README.md).
 
+## Update
+
+```powershell
+.\scripts\update.ps1
+```
+
+It stops `avn.exe` (the build cannot overwrite a running exe), rebuilds, and starts it again. The autostart entry and hook command path do not change, so no reinstall is needed. If hook files were removed, use the app's **安装 / 修复 Hooks** button and approve `/hooks` in Codex once.
+
 ## Hooks
 
 The Go installer writes Codex, Gemini, Copilot, OMP and the WSL wrapper. After `hooks.json` changes, Codex invalidates hook trust: open Codex, run `/hooks`, approve the entries (including the existing tty7 hooks), then restart Codex. The app's Hooks card shows this warning until approval.
