@@ -46,6 +46,7 @@ The app owns and repairs its hooks. On startup it checks all supported hooks and
 
 - Windows: Codex, Claude, Gemini, Copilot, OMP, ZCode
 - Every WSL distro: `~/.local/bin/avn` wrapper plus Codex, Claude, Gemini, Copilot, OMP, Antigravity, Pi and OpenCode. Multiple distros are grouped separately; a single distro hides the redundant distro line.
+- ZCode desktop: a Stop hook in `~/.zcode/cli/config.json` with `--agent zcode`. The Claude hook in `~/.claude/settings.json` is shown by ZCode under 旧版; leave it for Claude and do not import it.
 - macOS: local Codex, Claude, Gemini, Copilot, OMP and ZCode hooks only; no WSL group, and the Hooks tile is labeled macOS.
 
 Codex requires one `/hooks` approval after the hook file changes. There is no Magpie Hook in the loop. `avn.exe uninstall` removes the app-installed hooks.
