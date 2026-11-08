@@ -215,7 +215,7 @@ function renderHooks(agents) {
 function renderEvents(events) {
   const list = $("events");
   list.innerHTML = events.map(e => {
-    return `<li><span class="a">${esc(e.agent || "—")}</span><span class="x"><b>${esc(e.project || "")}</b> ${esc(e.text || "")}</span></li>`;
+    return `<li><span class="a">${esc(e.agent || "—")}</span><span class="x">${esc(e.text || "")}</span></li>`;
   }).join("");
   $("emptyEvents").style.display = events.length ? "none" : "block";
 }
