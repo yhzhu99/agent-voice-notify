@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"encoding/json"
 	"fmt"
 	"os"
@@ -87,12 +88,6 @@ func installJSONHook(path, event, agent string, timeout int, name string) error 
 		hooks = map[string]any{}
 	}
 	groups, _ := hooks[event].([]any)
-	var kept []any
-	for _, group := range groups {
-		if !containsMarker(group) {
-			kept = append(kept, group)
-		}
-	}
 	handler := map[string]any{
 		"type":    "command",
 		"command": hookCommand(agent),
@@ -101,7 +96,29 @@ func installJSONHook(path, event, agent string, timeout int, name string) error 
 	if name != "" {
 		handler["name"] = name
 	}
-	kept = append(kept, map[string]any{"hooks": []any{handler}})
+	newGroup := map[string]any{"hooks": []any{handler}}
+	markerCount := 0
+	var markerGroup any
+	for _, group := range groups {
+		if containsMarker(group) {
+			markerCount++
+			markerGroup = group
+		}
+	}
+	if markerCount == 1 {
+		oldJSON, _ := json.Marshal(markerGroup)
+		newJSON, _ := json.Marshal(newGroup)
+		if bytes.Equal(oldJSON, newJSON) {
+			return nil
+		}
+	}
+	var kept []any
+	for _, group := range groups {
+		if !containsMarker(group) {
+			kept = append(kept, group)
+		}
+	}
+	kept = append(kept, newGroup)
 	hooks[event] = kept
 	data["hooks"] = hooks
 	return writeJSONMap(path, data)
@@ -587,6 +604,15 @@ func installZCodeHook() {
 		events = map[string]any{}
 	}
 	groups, _ := events["Stop"].([]any)
+	markerCount := 0
+	for _, group := range groups {
+		if containsMarker(group) {
+			markerCount++
+		}
+	}
+	if markerCount == 1 && hooks["enabled"] == true {
+		return
+	}
 	var kept []any
 	for _, group := range groups {
 		if !containsMarker(group) {
