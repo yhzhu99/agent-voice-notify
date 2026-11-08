@@ -185,14 +185,10 @@ func durationText(ms int64) string {
 
 func buildAnnouncement(event Event, cfg Config, summaryOverride string) string {
 	name := label(event)
-	project := event.Project
-	if project == "" {
-		project = "未知项目"
-	}
 	state := phrase(event)
 	switch cfg.Verbosity {
 	case "minimal":
-		return fmt.Sprintf("%s，%s，%s。", name, project, state)
+		return fmt.Sprintf("%s，%s。", name, state)
 	}
 	summary := summaryOverride
 	if summary == "" {
@@ -206,7 +202,7 @@ func buildAnnouncement(event Event, cfg Config, summaryOverride string) string {
 	if cfg.Verbosity == "detailed" && event.DurationMs > 0 {
 		extra = "，用时 " + durationText(event.DurationMs)
 	}
-	base := fmt.Sprintf("%s，%s，%s%s。", name, project, state, extra)
+	base := fmt.Sprintf("%s，%s%s。", name, state, extra)
 	if summary != "" {
 		base += summary
 	}
@@ -225,10 +221,6 @@ func buildText(events []Event, cfg Config, summaries []string) string {
 	agents := map[string]bool{}
 	errors := 0
 	for i, event := range events {
-		project := event.Project
-		if project == "" {
-			project = "未知项目"
-		}
 		summary := ""
 		if i < len(summaries) {
 			summary = strings.TrimRight(summaries[i], "。！？!?")
@@ -237,7 +229,7 @@ func buildText(events []Event, cfg Config, summaries []string) string {
 		if summary != "" {
 			tail = "，" + summary
 		}
-		items = append(items, fmt.Sprintf("%s 的 %s%s%s", label(event), project, phrase(event), tail))
+		items = append(items, fmt.Sprintf("%s %s%s", label(event), phrase(event), tail))
 		agents[label(event)] = true
 		if event.State == "error" {
 			errors++

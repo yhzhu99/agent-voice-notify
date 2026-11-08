@@ -126,7 +126,7 @@ func summarize(event Event, cfg Config) (string, error) {
 			},
 			{
 				"role":    "user",
-				"content": fmt.Sprintf("agent: %s\n项目: %s\n用户这次的问题/要求（仅作上下文，不要复述）：\n%s\n\nagent 的最后回复/工作记录：\n%s", event.Agent, event.Project, event.UserMessage, material),
+				"content": fmt.Sprintf("agent: %s\n用户这次的问题/要求（仅作上下文，不要复述）：\n%s\n\nagent 的最后回复/工作记录：\n%s", event.Agent, event.UserMessage, material),
 			},
 		},
 		"max_tokens":  200,

@@ -1,6 +1,6 @@
 # Agent Voice Notify
 
-Go/MyGo desktop app with an embedded WebView console: when a coding agent finishes a turn, it speaks the agent, project and a short Chinese summary through the system default audio output. Bluetooth speakers, including a Xiaomi speaker, are ordinary default outputs: Windows routes audio there when connected, with no XiaoAI-specific integration. One Go binary per platform; no Node runtime, no terminal window, no cgo.
+Go/MyGo desktop app with an embedded WebView console: when a coding agent finishes a turn, it speaks the agent and a short Chinese summary through the system default audio output. Bluetooth speakers, including a Xiaomi speaker, are ordinary default outputs: Windows routes audio there when connected, with no XiaoAI-specific integration. One Go binary per platform; no Node runtime, no terminal window, no cgo.
 
 ## Run
 

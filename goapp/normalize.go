@@ -411,6 +411,9 @@ func Normalize(agent string, root map[string]any, distro, cwd, eventOverride str
 	if message != "" {
 		excerpt = ""
 	}
+	if agent == "unknown" && sessionID == "" && strings.TrimSpace(message) == "" {
+		return Event{}, "no-content"
+	}
 
 	state := "completed"
 	if kind == "error" {

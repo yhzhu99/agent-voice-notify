@@ -451,6 +451,9 @@ func runHook(args []string) {
 	if agent == "" || agent == "auto" {
 		agent = "magpie"
 	}
+	if agent == "unknown" {
+		hookLog("unknown hook args: " + strings.Join(args, " "))
+	}
 	if cwd == "" {
 		cwd, _ = os.Getwd()
 	}

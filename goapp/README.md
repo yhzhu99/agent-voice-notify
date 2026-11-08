@@ -6,7 +6,7 @@ Desktop app for local voice notifications when coding agents finish a turn. The 
 
 - Runs in the tray / menu bar and keeps a settings window backed by the local web console.
 - Receives turn-end events from the app-owned Codex, Claude, Gemini, Copilot, OMP and WSL hooks.
-- Deduplicates and coalesces events, then asks DeepSeek `deepseek-flash` for a short Chinese summary.
+- Deduplicates and coalesces events, then asks DeepSeek `deepseek-flash` for a short Chinese summary. The spoken text is Agent + result; project paths are not read aloud.
 - Speaks the result through Edge TTS, with Windows SAPI / macOS `say` as the offline fallback, to the system default audio output. Bluetooth speakers are routed by the OS; there is no XiaoAI-specific integration.
 - Plays audio through MyGo's pure-Go audio package; no `ffplay` or external player.
 - Stores config and history under `~/.agent-voice-notify/`.
