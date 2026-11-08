@@ -51,6 +51,8 @@ The app owns and repairs its hooks. On startup it checks all supported hooks and
 
 Codex requires one `/hooks` approval after the hook file changes. There is no Magpie Hook in the loop. `avn.exe uninstall` removes the app-installed hooks.
 
+Codex desktop uses the legacy `notify` array in `~/.codex/config.toml`; the installer replaces it with `avn.exe hook --agent codex ...` and accepts the notify payload as JSON on stdin or as a positional argument. Restart Codex desktop after changing it.
+
 ## macOS
 
 Cross-compiled unsigned builds are produced with:

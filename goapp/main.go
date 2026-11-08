@@ -433,6 +433,15 @@ func runHook(args []string) {
 		}
 	}
 	data, _ := io.ReadAll(io.LimitReader(os.Stdin, 4<<20))
+	if len(strings.TrimSpace(string(data))) == 0 {
+		for _, arg := range args {
+			arg = strings.TrimSpace(arg)
+			if strings.HasPrefix(arg, "{") && json.Valid([]byte(arg)) {
+				data = []byte(arg)
+				break
+			}
+		}
+	}
 	payload := map[string]any{}
 	if len(strings.TrimSpace(string(data))) > 0 {
 		if json.Unmarshal(data, &payload) != nil {

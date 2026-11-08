@@ -8,6 +8,7 @@ import (
 	"os/exec"
 	"path"
 	"path/filepath"
+	"regexp"
 	"runtime"
 	"strings"
 	"sync"
@@ -659,8 +660,45 @@ func removeZCodeHook() {
 	_ = writeJSONMap(file, data)
 }
 
+func codexNotifyLine() string {
+	quote := func(value string) string {
+		value = strings.ReplaceAll(value, `\`, `\\`)
+		value = strings.ReplaceAll(value, `"`, `\"`)
+		return `"` + value + `"`
+	}
+	values := []string{
+		executablePath(), "hook", "--agent", "codex", "--url", "http://127.0.0.1:38472", "--marker", hookMarker,
+	}
+	quoted := make([]string, len(values))
+	for i, value := range values {
+		quoted[i] = quote(value)
+	}
+	return "notify = [ " + strings.Join(quoted, ", ") + " ]"
+}
+
+func setCodexNotify() {
+	file := homePath(".codex", "config.toml")
+	data, err := os.ReadFile(file)
+	if err != nil {
+		return
+	}
+	line := codexNotifyLine()
+	re := regexp.MustCompile(`(?m)^notify\s*=\s*\[[^\n]*\]\s*$`)
+	var next []byte
+	if re.Match(data) {
+		next = re.ReplaceAll(data, []byte(line))
+	} else {
+		next = append([]byte(line+"\n"), data...)
+	}
+	if bytes.Equal(next, data) {
+		return
+	}
+	_ = os.WriteFile(file, next, 0o644)
+}
+
 func InstallHooks() []HookStatus {
 	_ = installJSONHook(homePath(".codex", "hooks.json"), "Stop", "codex", 10, "")
+	setCodexNotify()
 	_ = installJSONHook(homePath(".claude", "settings.json"), "Stop", "claude", 10, "")
 	_ = installJSONHook(homePath(".gemini", "settings.json"), "AfterAgent", "gemini", 5000, hookMarker)
 	command := hookCommand("copilot")

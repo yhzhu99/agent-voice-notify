@@ -39,6 +39,8 @@ The app owns the hooks; Magpie is not used. On startup it checks every supported
 
 Codex invalidates hook trust after `hooks.json` changes: open Codex, run `/hooks`, approve the entries, then restart. The app is the single hook owner, so there is no second Magpie Hook to keep in sync. `goapp\avn.exe uninstall` removes the app-installed hooks.
 
+Codex desktop currently runs the legacy `notify` entry in `~/.codex/config.toml`, not the new `.codex/hooks.json` Stop hook. The installer points `notify` at `avn.exe hook --agent codex ...`; fully restart Codex desktop after changing it.
+
 ## Summary and TTS
 
 - DeepSeek `deepseek-flash` generates a ≤90-character summary. The prompt explicitly requires Simplified Chinese even when the work log is English.
