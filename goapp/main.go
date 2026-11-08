@@ -463,6 +463,9 @@ func runHook(args []string) {
 	if agent == "unknown" {
 		hookLog("unknown hook args: " + strings.Join(args, " "))
 	}
+	if agent == "codex" && firstString(meta, "last-assistant-message", "last_assistant_message", "lastAssistantMessage") == "" {
+		hookLog("codex notify payload: " + truncate(string(data), 2000))
+	}
 	if cwd == "" {
 		cwd, _ = os.Getwd()
 	}

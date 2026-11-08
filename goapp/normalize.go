@@ -378,8 +378,8 @@ func Normalize(agent string, root map[string]any, distro, cwd, eventOverride str
 		eventName = firstString(payload, "hook_event_name", "event_name", "eventName", "event", "type")
 	}
 	kind := classifyKind(eventName, payload)
-	sessionID := firstString(payload, "session_id", "sessionId", "thread_id", "threadId", "conversation_id", "conversationId")
-	turnID := firstString(payload, "turn_id", "turnId", "message_id", "messageId", "response_id", "responseId", "request_id", "generation_id", "executionNum")
+	sessionID := firstString(payload, "session_id", "sessionId", "session-id", "thread_id", "threadId", "thread-id", "conversation_id", "conversationId", "conversation-id")
+	turnID := firstString(payload, "turn_id", "turnId", "turn-id", "message_id", "messageId", "response_id", "responseId", "request_id", "generation_id", "executionNum")
 	cwdValue := firstString(payload, "cwd", "workspace", "workspace_path", "working_directory", "project_path", "projectPath", "root")
 	if cwdValue == "" {
 		if paths, ok := payload["workspacePaths"].([]any); ok && len(paths) > 0 {
@@ -389,10 +389,10 @@ func Normalize(agent string, root map[string]any, distro, cwd, eventOverride str
 	if cwdValue == "" {
 		cwdValue = cwd
 	}
-	transcript := firstString(payload, "transcript_path", "transcriptPath", "transcript")
+	transcript := firstString(payload, "transcript_path", "transcriptPath", "transcript-path", "session-file", "transcript")
 
 	rawMessage := ""
-	for _, key := range []string{"last_assistant_message", "lastAssistantMessage", "last_message", "lastMessage", "assistant_message", "prompt_response", "response", "message", "text", "output"} {
+	for _, key := range []string{"last_assistant_message", "lastAssistantMessage", "last-assistant-message", "last_message", "lastMessage", "last-message", "assistant_message", "prompt_response", "response", "message", "text", "output"} {
 		if v, ok := payload[key]; ok {
 			if s := textFromNode(v); strings.TrimSpace(s) != "" {
 				rawMessage = strings.TrimSpace(s)
@@ -402,6 +402,11 @@ func Normalize(agent string, root map[string]any, distro, cwd, eventOverride str
 	}
 	message, excerpt, start := readTranscript(transcript, distro)
 	userMessage := firstString(payload, "lastUserInput", "last_user_input", "prompt", "user_message")
+	if userMessage == "" {
+		if messages, ok := payload["input-messages"].([]any); ok && len(messages) > 0 {
+			userMessage = textFromNode(messages[len(messages)-1])
+		}
+	}
 	if userMessage == "" {
 		userMessage = readTranscriptUser(transcript, distro)
 	}
