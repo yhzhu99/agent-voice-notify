@@ -570,6 +570,69 @@ func installOMP() {
 	_ = os.WriteFile(path, []byte(ompExtension()), 0o644)
 }
 
+func zcodeConfigPath() string {
+	return homePath(".zcode", "cli", "config.json")
+}
+
+func installZCodeHook() {
+	file := zcodeConfigPath()
+	data := readJSONMap(file)
+	hooks, _ := data["hooks"].(map[string]any)
+	if hooks == nil {
+		hooks = map[string]any{}
+	}
+	hooks["enabled"] = true
+	events, _ := hooks["events"].(map[string]any)
+	if events == nil {
+		events = map[string]any{}
+	}
+	groups, _ := events["Stop"].([]any)
+	var kept []any
+	for _, group := range groups {
+		if !containsMarker(group) {
+			kept = append(kept, group)
+		}
+	}
+	handler := map[string]any{
+		"type":    "command",
+		"command": hookCommand("zcode"),
+		"timeout": 10,
+		"enabled": true,
+	}
+	kept = append(kept, map[string]any{"hooks": []any{handler}})
+	events["Stop"] = kept
+	hooks["events"] = events
+	data["hooks"] = hooks
+	_ = writeJSONMap(file, data)
+}
+
+func removeZCodeHook() {
+	file := zcodeConfigPath()
+	if _, err := os.Stat(file); err != nil {
+		return
+	}
+	data := readJSONMap(file)
+	hooks, _ := data["hooks"].(map[string]any)
+	if hooks == nil {
+		return
+	}
+	events, _ := hooks["events"].(map[string]any)
+	if events == nil {
+		return
+	}
+	groups, _ := events["Stop"].([]any)
+	var kept []any
+	for _, group := range groups {
+		if !containsMarker(group) {
+			kept = append(kept, group)
+		}
+	}
+	events["Stop"] = kept
+	hooks["events"] = events
+	data["hooks"] = hooks
+	_ = writeJSONMap(file, data)
+}
+
 func InstallHooks() []HookStatus {
 	_ = installJSONHook(homePath(".codex", "hooks.json"), "Stop", "codex", 10, "")
 	_ = installJSONHook(homePath(".claude", "settings.json"), "Stop", "claude", 10, "")
@@ -586,6 +649,7 @@ func InstallHooks() []HookStatus {
 	data := map[string]any{"version": 1, "hooks": map[string]any{"agentStop": []any{handler}}}
 	_ = writeJSONMap(homePath(".copilot", "hooks", "agent-voice-notify.json"), data)
 	installOMP()
+	installZCodeHook()
 	installWSL()
 	invalidateWSLStatus()
 	return HookStatuses()
@@ -615,6 +679,10 @@ func HookStatuses() []HookStatus {
 	omp := HookStatus{Agent: "omp", Label: "OMP", File: homePath(".omp", "agent", "hooks", "post", "agent-voice-notify.ts")}
 	omp.Installed = hookInstalled(omp.File)
 	statuses = append(statuses, omp)
+
+	zcode := HookStatus{Agent: "zcode", Label: "ZCode", File: zcodeConfigPath()}
+	zcode.Installed = hookInstalled(zcode.File)
+	statuses = append(statuses, zcode)
 
 	if runtime.GOOS == "windows" {
 		statuses = append(statuses, wslStatuses()...)
@@ -652,6 +720,7 @@ func UninstallHooks() {
 	_ = os.Remove(homePath(".omp", "agent", "hooks", "post", "agent-voice-notify.ts"))
 	_ = os.Remove(homePath(".pi", "agent", "extensions", "agent-voice-notify.ts"))
 	_ = os.Remove(homePath(".config", "opencode", "plugins", "agent-voice-notify.js"))
+	removeZCodeHook()
 	if runtime.GOOS == "windows" {
 		for _, distro := range wslDistros() {
 			if home := wslHome(distro); home != "" {

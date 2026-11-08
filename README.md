@@ -32,9 +32,9 @@ It stops `avn.exe` (the build cannot overwrite a running exe), rebuilds, and sta
 
 The app owns the hooks; Magpie is not used. On startup it checks every supported hook and runs a repair install if any is missing. `goapp\avn.exe install` forces the repair and prints all statuses.
 
-- Windows: Codex, Claude, Gemini, Copilot, OMP
+- Windows: Codex, Claude, Gemini, Copilot, OMP, ZCode
 - Every WSL distro: `~/.local/bin/avn` wrapper plus Codex, Claude, Gemini, Copilot, OMP, Antigravity, Pi and OpenCode. With more than one distro the Hooks tile groups by distro; with one the distro line is omitted.
-- macOS: Codex, Claude, Gemini, Copilot and OMP at the local home directory. There is no WSL group on macOS; the tile says `macOS`.
+- macOS: Codex, Claude, Gemini, Copilot, OMP and ZCode at the local home directory. There is no WSL group on macOS; the tile says `macOS`.
 
 Codex invalidates hook trust after `hooks.json` changes: open Codex, run `/hooks`, approve the entries, then restart. The app is the single hook owner, so there is no second Magpie Hook to keep in sync. `goapp\avn.exe uninstall` removes the app-installed hooks.
 
