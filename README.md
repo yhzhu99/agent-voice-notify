@@ -43,6 +43,8 @@ Codex desktop currently runs the legacy `notify` entry in `~/.codex/config.toml`
 
 Interrupted, aborted, and canceled turns are silent, regardless of the notification trigger or verbosity. The app checks lifecycle metadata and the matching turn in the transcript, so an interruption cannot announce an older assistant reply as completed. For Codex legacy notifications that omit the transcript path, it finds the rollout by thread ID under `$CODEX_HOME/sessions` (default `~/.codex/sessions`; WSL uses that distro's home). If neither cancellation metadata nor a readable transcript is available, the app cannot infer cancellation from reply text alone.
 
+Codex desktop's background task-title and retrieval-description generation is also silent: replies consisting of a JSON object with a nonempty string `title` and optional string `description` are ignored before summarization or speech. Ordinary prose about titles/summaries, JSON results with additional fields, and other agents' replies are unaffected.
+
 ## Summary and TTS
 
 - DeepSeek `deepseek-flash` generates a ≤90-character summary. The prompt explicitly requires Simplified Chinese even when the work log is English.

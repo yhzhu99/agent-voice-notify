@@ -114,3 +114,47 @@ func TestNormalizeLegacyCodexInterruption(t *testing.T) {
 		t.Fatalf("legacy notify without transcript_path: skip=%q", skip)
 	}
 }
+
+func TestNormalizeCodexTaskMetadata(t *testing.T) {
+	for _, message := range []string{
+		`{"description":"研究 RIME 左右 Shift 固定中英文的设置及网上讨论","title":"配置 RIME 左右 Shift 固定中英文"}`,
+		`{"title":"忽略手动中断和 Codex 标题生成语音通知","description":"优化 agent-voice-notify"}`,
+		`{"title":"配置 RIME 左右 Shift 固定中英文"}`,
+	} {
+		t.Run(message, func(t *testing.T) {
+			_, skip := Normalize("codex", map[string]any{
+				"type": "agent-turn-complete", "last-assistant-message": message,
+			}, "", "", "")
+			if skip != "codex-task-metadata" {
+				t.Fatalf("metadata skip=%q", skip)
+			}
+			// Transcript-only Stop hooks must apply the same filter.
+			path := filepath.Join(t.TempDir(), "rollout.jsonl")
+			writeTestTranscript(t, path, map[string]any{"type": "task_complete", "last_agent_message": message})
+			_, skip = Normalize("codex", map[string]any{"transcript_path": path}, "", "", "Stop")
+			if skip != "codex-task-metadata" {
+				t.Fatalf("transcript metadata skip=%q", skip)
+			}
+		})
+	}
+}
+
+func TestNormalizePreservesOrdinaryResults(t *testing.T) {
+	for _, tc := range []struct {
+		agent   string
+		message string
+	}{
+		{"codex", "已更新页面标题和检索摘要，并通过构建。"},
+		{"codex", `{"title":"页面标题","description":"摘要","files":["index.html"]}`},
+		{"codex", `{"title":"页面标题","result":{"ok":true}}`},
+		{"codex", `{"title":42,"description":"业务数据"}`},
+		{"codex", `{"description":"任务结果"}`},
+		{"codex", `{"title":"未闭合的 JSON"`},
+		{"claude", `{"title":"页面标题","description":"摘要"}`},
+	} {
+		event, skip := Normalize(tc.agent, map[string]any{"message": tc.message}, "", "", "Stop")
+		if skip != "" || event.Message != tc.message {
+			t.Fatalf("%s result %q: message=%q, skip=%q", tc.agent, tc.message, event.Message, skip)
+		}
+	}
+}

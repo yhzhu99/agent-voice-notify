@@ -158,6 +158,29 @@ func isInterrupted(eventName string, payload map[string]any) bool {
 	return false
 }
 
+// Codex desktop sends its background title/description generation through the
+// same notify hook as user turns. Match that object shape without keyword
+// filtering ordinary answers or richer JSON results.
+func isCodexTaskMetadata(message string) bool {
+	var object map[string]any
+	if json.Unmarshal([]byte(message), &object) != nil || len(object) == 0 {
+		return false
+	}
+	title, ok := object["title"].(string)
+	if !ok || strings.TrimSpace(title) == "" {
+		return false
+	}
+	for key, value := range object {
+		if key != "title" && key != "description" {
+			return false
+		}
+		if _, ok := value.(string); !ok {
+			return false
+		}
+	}
+	return true
+}
+
 // Legacy Codex notify omits transcript_path and cancellation metadata. Resolve
 // the rollout by thread ID so an interrupted turn cannot reuse an older reply.
 func codexTranscriptPath(sessionID, distro string) string {
@@ -490,6 +513,9 @@ func Normalize(agent string, root map[string]any, distro, cwd, eventOverride str
 	}
 	if rawMessage != "" {
 		message = rawMessage
+	}
+	if agent == "codex" && isCodexTaskMetadata(message) {
+		return Event{}, "codex-task-metadata"
 	}
 	if message != "" {
 		excerpt = ""
