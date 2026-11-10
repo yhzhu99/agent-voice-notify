@@ -41,6 +41,8 @@ Codex invalidates hook trust after `hooks.json` changes: open Codex, run `/hooks
 
 Codex desktop currently runs the legacy `notify` entry in `~/.codex/config.toml`, not the new `.codex/hooks.json` Stop hook. The installer points `notify` at `avn.exe hook --agent codex ...`; fully restart Codex desktop after changing it.
 
+Interrupted, aborted, and canceled turns are silent, regardless of the notification trigger or verbosity. The app checks lifecycle metadata and the matching turn in the transcript, so an interruption cannot announce an older assistant reply as completed. For Codex legacy notifications that omit the transcript path, it finds the rollout by thread ID under `$CODEX_HOME/sessions` (default `~/.codex/sessions`; WSL uses that distro's home). If neither cancellation metadata nor a readable transcript is available, the app cannot infer cancellation from reply text alone.
+
 ## Summary and TTS
 
 - DeepSeek `deepseek-flash` generates a ≤90-character summary. The prompt explicitly requires Simplified Chinese even when the work log is English.

@@ -8,6 +8,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/google/uuid"
 )
 
 func firstString(m map[string]any, keys ...string) string {
@@ -121,6 +123,64 @@ func isQuestion(text string) bool {
 	return strings.HasSuffix(text, "?") || strings.HasSuffix(text, "？")
 }
 
+// Use lifecycle metadata, never words in the assistant's reply: a successful
+// task may itself be about implementing cancellation.
+func isInterrupted(eventName string, payload map[string]any) bool {
+	normalize := func(s string) string {
+		return strings.ToLower(strings.NewReplacer("_", "", "-", "", ".", "", " ", "").Replace(s))
+	}
+	isCancellation := func(s string) bool {
+		switch normalize(s) {
+		case "interrupt", "interrupted", "abort", "aborted", "cancel", "canceled", "cancelled",
+			"userinterrupt", "userinterrupted", "usercanceled", "usercancelled", "useraborted",
+			"turnaborted", "turninterrupted", "turncanceled", "turncancelled",
+			"taskaborted", "taskinterrupted", "taskcanceled", "taskcancelled":
+			return true
+		}
+		return false
+	}
+	if isCancellation(eventName) {
+		return true
+	}
+	for _, key := range []string{"terminationReason", "termination_reason", "stop_reason", "stopReason", "finish_reason", "finishReason", "reason", "status", "state", "hook_event_name", "event_name", "eventName", "event", "type"} {
+		if isCancellation(firstString(payload, key)) {
+			return true
+		}
+	}
+	for _, key := range []string{"interrupted", "aborted", "canceled", "cancelled"} {
+		if value, _ := firstBool(payload, key); value {
+			return true
+		}
+	}
+	if turn, ok := payload["turn"].(map[string]any); ok {
+		return isInterrupted("", turn)
+	}
+	return false
+}
+
+// Legacy Codex notify omits transcript_path and cancellation metadata. Resolve
+// the rollout by thread ID so an interrupted turn cannot reuse an older reply.
+func codexTranscriptPath(sessionID, distro string) string {
+	if _, err := uuid.Parse(sessionID); err != nil {
+		return ""
+	}
+	root := os.Getenv("CODEX_HOME")
+	if distro != "" && runtime.GOOS == "windows" {
+		home := wslHome(distro)
+		if home == "" {
+			return ""
+		}
+		root = toReadablePath(strings.TrimRight(home, "/")+"/.codex", distro)
+	} else if root == "" {
+		root = homePath(".codex")
+	}
+	matches, _ := filepath.Glob(filepath.Join(root, "sessions", "*", "*", "*", "rollout-*-"+sessionID+".jsonl"))
+	if len(matches) == 1 {
+		return matches[0]
+	}
+	return ""
+}
+
 func classifyKind(eventName string, payload map[string]any) string {
 	name := strings.ToLower(strings.NewReplacer("_", "", "-", "", " ", "").Replace(eventName))
 	if firstString(payload, "terminationReason") == "ERROR" {
@@ -189,9 +249,9 @@ func assistantText(object map[string]any) string {
 	if p, ok := object["payload"].(map[string]any); ok {
 		payload = p
 	}
-	typ := firstString(object, "type")
+	typ := firstString(payload, "type")
 	if typ == "" {
-		typ = firstString(payload, "type")
+		typ = firstString(object, "type")
 	}
 	role := firstString(object, "role")
 	if role == "" {
@@ -222,14 +282,15 @@ func assistantText(object map[string]any) string {
 	return ""
 }
 
-func readTranscript(path, distro string) (message, excerpt string, start int64) {
+func readTranscript(path, distro, turnID string) (message, excerpt string, start int64, skip string) {
 	path = toReadablePath(path, distro)
 	data := readTail(path, 2*1024*1024)
 	if len(data) == 0 {
-		return "", "", 0
+		return "", "", 0, ""
 	}
 	lines := strings.Split(string(data), "\n")
 	var excerptParts []string
+	lifecycleChecked := false
 	for i := len(lines) - 1; i >= 0; i-- {
 		line := strings.TrimSpace(lines[i])
 		if line == "" {
@@ -247,6 +308,14 @@ func readTranscript(path, distro string) (message, excerpt string, start int64) 
 			payload = p
 		}
 		typ := firstString(payload, "type")
+		if !lifecycleChecked && (typ == "task_started" || typ == "task_complete" || typ == "turn_aborted") {
+			if turnID == "" || firstString(payload, "turn_id", "turnId", "turn-id") == turnID {
+				lifecycleChecked = true
+				if isInterrupted(typ, payload) {
+					return "", "", 0, "user-canceled"
+				}
+			}
+		}
 		role := firstString(object, "role")
 		if typ == "task_started" {
 			if t := parseTimeValue(object["timestamp"]); t > 0 && start == 0 {
@@ -279,7 +348,7 @@ func readTranscript(path, distro string) (message, excerpt string, start int64) 
 			excerptParts = append([]string{truncate(s, 800)}, excerptParts...)
 		}
 	}
-	return message, truncate(strings.Join(excerptParts, "\n"), 5000), start
+	return message, truncate(strings.Join(excerptParts, "\n"), 5000), start, ""
 }
 
 func readTranscriptUser(path, distro string) string {
@@ -355,6 +424,9 @@ func truncate(s string, max int) string {
 }
 
 func Normalize(agent string, root map[string]any, distro, cwd, eventOverride string) (Event, string) {
+	if isInterrupted(eventOverride, root) {
+		return Event{}, "user-canceled"
+	}
 	payload := root
 	if p, ok := root["payload"].(map[string]any); ok {
 		if _, hasSession := root["session_id"]; !hasSession {
@@ -369,7 +441,7 @@ func Normalize(agent string, root map[string]any, distro, cwd, eventOverride str
 	if idle, ok := firstBool(payload, "fullyIdle"); ok && !idle {
 		return Event{}, "background-tasks-running"
 	}
-	if firstString(payload, "terminationReason") == "USER_CANCELED" {
+	if isInterrupted(eventOverride, payload) {
 		return Event{}, "user-canceled"
 	}
 
@@ -390,6 +462,9 @@ func Normalize(agent string, root map[string]any, distro, cwd, eventOverride str
 		cwdValue = cwd
 	}
 	transcript := firstString(payload, "transcript_path", "transcriptPath", "transcript-path", "session-file", "transcript")
+	if transcript == "" && agent == "codex" {
+		transcript = codexTranscriptPath(sessionID, distro)
+	}
 
 	rawMessage := ""
 	for _, key := range []string{"last_assistant_message", "lastAssistantMessage", "last-assistant-message", "last_message", "lastMessage", "last-message", "assistant_message", "prompt_response", "response", "message", "text", "output"} {
@@ -400,7 +475,10 @@ func Normalize(agent string, root map[string]any, distro, cwd, eventOverride str
 			}
 		}
 	}
-	message, excerpt, start := readTranscript(transcript, distro)
+	message, excerpt, start, skip := readTranscript(transcript, distro, turnID)
+	if skip != "" {
+		return Event{}, skip
+	}
 	userMessage := firstString(payload, "lastUserInput", "last_user_input", "prompt", "user_message")
 	if userMessage == "" {
 		if messages, ok := payload["input-messages"].([]any); ok && len(messages) > 0 {
