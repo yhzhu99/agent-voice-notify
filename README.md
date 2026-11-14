@@ -5,7 +5,7 @@ Go/MyGo desktop app with an embedded WebView console: when a coding agent finish
 ## Run
 
 - **Windows**: build once, then double-click `goapp\avn.exe`. It is a Windows GUI-subsystem binary, so there is no console window and closing any terminal does not stop it. It lives in the tray and registers itself for login startup.
-- **macOS**: unsigned builds are in `goapp\dist\Agent-Voice-Notify-macos-*-unsigned.tar.gz`. They are not signed or notarized; allow them in System Settings or right-click → Open.
+- **macOS**: run `./scripts/build-mac.sh` to build the universal `.app` bundle and `.dmg` disk image under `goapp/dist/darwin-universal/` (`Agent Voice Notify.app` and `agent-voice-notify-0.1.0.dmg`, ad-hoc signed locally).
 
 The window shows a compact Metro-style console served locally by the daemon: notification on/off, volume, speech rate (1.0x–2.0x, default 1.5x), verbosity, trigger, DeepSeek summary settings (API key visible), and recent announcements. The same page is available at `http://127.0.0.1:38472/`.
 
@@ -16,6 +16,10 @@ Requires Go 1.27.3+.
 ```powershell
 .\scripts\build-go.ps1          # Windows GUI binary
 .\scripts\build-go.ps1 -Mac     # also cross-compile macOS arm64/amd64
+```
+
+```bash
+./scripts/build-mac.sh          # macOS universal .app + .dmg (or pass darwin/arm64)
 ```
 
 Details: [`goapp/README.md`](goapp/README.md).

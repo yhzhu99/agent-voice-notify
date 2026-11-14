@@ -55,13 +55,18 @@ Codex desktop uses the legacy `notify` array in `~/.codex/config.toml`; the inst
 
 ## macOS
 
-Cross-compiled unsigned builds are produced with:
+On macOS, build a universal `.app` bundle and `.dmg` disk image via MyGo (`goapp/mygo.json`):
 
-```powershell
-.\scripts\build-go.ps1 -Mac
+```bash
+./scripts/build-mac.sh                 # darwin/universal (.app + .dmg)
+./scripts/build-mac.sh darwin/arm64    # Apple Silicon only
 ```
 
-`dist/Agent-Voice-Notify-macos-arm64-unsigned.tar.gz` and the amd64 archive contain a minimal `.app` bundle. They are not signed or notarized; macOS Gatekeeper may require right-click → Open, or clearing the quarantine attribute. A real Mac is required to verify the menu bar, TTS and packaging; that verification has not been done here.
+Output is written to `goapp/dist/darwin-universal/`:
+- `Agent Voice Notify.app` (ad-hoc signed locally with `AppIcon.icns` and `Info.plist`)
+- `agent-voice-notify-0.1.0.dmg` (drag-to-Applications disk image)
+
+From Windows, raw cross-compiled binaries can still be produced with `.\scripts\build-go.ps1 -Mac`.
 
 ## Layout
 
