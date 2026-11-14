@@ -251,7 +251,7 @@ func (a *appState) start() {
 	}
 	a.scale = scale
 	width := int(900 * scale)
-	height := int(800 * scale)
+	height := int(640 * scale)
 	if width > display.Bounds.Width-80 {
 		width = display.Bounds.Width - 80
 	}
@@ -262,8 +262,8 @@ func (a *appState) start() {
 		Title:     "Agent Voice Notify",
 		Width:     width,
 		Height:    height,
-		MinWidth:  int(600 * scale),
-		MinHeight: int(500 * scale),
+		MinWidth:  int(680 * scale),
+		MinHeight: int(480 * scale),
 		Hidden:    hidden,
 		Content:   ui.View(a.view),
 	})

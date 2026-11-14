@@ -4,180 +4,1236 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Agent Voice Notify</title>
+<link rel="icon" href="/icon.png">
 <style>
-:root{--bg:#eef1f4;--tile:#fff;--ink:#1b1f23;--muted:#687078;--line:#d9dee3;--accent:#0078d4;--accent2:#106ebe;--ok:#107c10;--warn:#b86e00;--bad:#a4262c;--shadow:0 1px 2px rgba(0,0,0,.06)}
-*{box-sizing:border-box}
-html,body{height:100%}
-body{margin:0;background:var(--bg);color:var(--ink);font:12px/1.35 "Segoe UI",system-ui,-apple-system,"Microsoft YaHei",sans-serif;overflow:hidden}
-.top{height:46px;display:flex;align-items:center;gap:12px;padding:0 14px;background:#fff;border-bottom:1px solid var(--line)}
-.top h1{font-size:16px;margin:0;font-weight:600;letter-spacing:.2px}
-.pill{font-size:11px;color:var(--muted);border:1px solid var(--line);padding:3px 8px;border-radius:0;background:#f8fafb}
-.pill.warn{color:var(--warn);border-color:#f0d9b5;background:#fff8ef}
-.spacer{flex:1}
-.board{height:calc(100% - 46px);padding:8px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-rows:320px auto minmax(160px,1fr);gap:8px;min-height:0;overflow-y:auto}
-.tile{background:var(--tile);border:1px solid var(--line);box-shadow:var(--shadow);min-width:0;min-height:0;overflow:hidden;display:flex;flex-direction:column;border-radius:0}
-.tile>h2{font-size:12px;line-height:34px;margin:0;padding:0 12px;font-weight:600;letter-spacing:.4px;text-transform:uppercase;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:8px}
-.tile>.body{padding:10px 12px;min-height:0;min-width:0;overflow-y:auto;overflow-x:hidden;flex:1}
-.accent{background:var(--accent);border-color:var(--accent);color:#fff}
-.accent>h2{border-color:rgba(255,255,255,.25);color:#fff}
-.accent .muted,.accent label{color:rgba(255,255,255,.82)}
-.accent input[type=range]{accent-color:#fff}
-.notify{grid-column:1;grid-row:1}
-.summary{grid-column:2;grid-row:1}
-.hooks{grid-column:1 / span 2;grid-row:2}
-.recent{grid-column:1 / span 2;grid-row:3}
-.row{display:flex;align-items:center;gap:8px;min-width:0}
-.row+.row{margin-top:6px}
-.row input[type=range]{flex:1;width:auto;min-width:0}
-.grid2{display:grid;grid-template-columns:1fr 1fr;gap:6px 10px;width:100%;min-width:0}
-.summary .grid2{grid-template-columns:minmax(0,1fr)}
-.grid2>*{min-width:0}
-.field{display:flex;flex-direction:column;gap:3px;min-width:0}
-.field.full{grid-column:1 / span 2}
-label{font-size:11px;color:var(--muted)}
-input[type=text],input[type=password],select{height:27px;border:1px solid var(--line);background:#fff;color:var(--ink);padding:0 7px;font:12px "Segoe UI",system-ui,sans-serif;border-radius:0;min-width:0;max-width:100%;width:100%}
-.accent input[type=text]{background:rgba(255,255,255,.14);border-color:rgba(255,255,255,.35);color:#fff}
-.accent input[type=text]::placeholder{color:rgba(255,255,255,.6)}
-input[type=range]{width:100%;height:18px;accent-color:var(--accent)}
-textarea{width:100%;box-sizing:border-box;border:1px solid var(--line);background:#f8fafb;color:var(--ink);font:10px/1.35 Consolas,monospace;padding:6px;resize:none;border-radius:0}
-.accent input[type=range]{accent-color:#fff}
-.val{font-variant-numeric:tabular-nums;color:inherit;opacity:.85;font-size:11px}
-button{height:27px;border:1px solid var(--line);background:#fff;color:var(--ink);padding:0 10px;font:12px "Segoe UI",system-ui,sans-serif;cursor:pointer;border-radius:0}
-button:hover{background:#f3f6f8}
-button.primary{background:var(--accent);border-color:var(--accent);color:#fff}
-button.primary:hover{background:var(--accent2)}
-.accent button{background:rgba(255,255,255,.14);border-color:rgba(255,255,255,.45);color:#fff}
-.accent button:hover{background:rgba(255,255,255,.24)}
-.accent button.primary{background:#fff;color:var(--accent);border-color:#fff}
-.sw{display:inline-flex;align-items:center;gap:6px;font-size:11px}
-.sw input{width:34px;height:18px;accent-color:#fff}
-.sw input:not(:checked){accent-color:#8a8f94}
-.hookcols{display:flex;flex-direction:column;gap:3px;min-height:0}
-.hookgroup{display:flex;align-items:baseline;gap:8px;min-width:0}
-.hookgroup h3{margin:0;flex:0 0 58px;font-size:10px;letter-spacing:.3px;text-transform:uppercase;color:var(--muted)}
-.hookchips{display:flex;flex-wrap:wrap;gap:3px 14px;min-width:0}
-.hookdistro{flex-basis:100%;font-size:10px;color:var(--muted);line-height:15px}
-.legend{display:inline-flex;align-items:center;gap:4px;font-size:10px;color:var(--muted);margin-left:auto}
-.legend .dot{margin-left:8px}
-.missing{color:var(--warn);font-size:10px}
-.hookline{display:inline-flex;align-items:center;gap:5px;font-size:11px;white-space:nowrap;line-height:16px}
-.dot{width:7px;height:7px;flex:0 0 7px;background:var(--ok);display:inline-block}
-.dot.off{background:#b8bec4}.dot.warn{background:var(--warn)}
-.note{font-size:10px;color:var(--muted);margin-top:4px}
-.distro{display:inline-flex;align-items:center;font-size:10px;color:var(--muted);text-transform:none}
-.hooks .foot{margin-top:auto;padding-top:8px;border-top:1px solid var(--line);display:flex;gap:8px;align-items:center}
-.hooks textarea,.hooks button,.hooks label,.hooks .note{max-width:100%;min-width:0}
-.events{list-style:none;margin:0;padding:0}
-.events li{display:grid;grid-template-columns:92px 1fr;gap:8px;align-items:baseline;padding:3px 0;border-bottom:1px solid #edf0f2;font-size:11px}
-.events li:last-child{border-bottom:0}
-.events .t{color:var(--muted);font-variant-numeric:tabular-nums}
-.events .a{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.events .x{min-width:0;color:#31373d;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.events .x b{color:var(--muted);font-weight:400}
-.empty{color:var(--muted);font-size:11px;padding:8px 0}
-@media (max-width:760px){body{overflow:auto}.board{height:auto;grid-template-columns:1fr;grid-template-rows:none}.notify,.summary,.hooks,.recent{grid-column:1;grid-row:auto}.hooks{min-height:300px}.recent{min-height:220px}}
+:root {
+  --sidebar-bg: #f3f4f6;
+  --canvas-bg: #f8f9fb;
+  --card-bg: #ffffff;
+  --ink: #18181b;
+  --ink-2: #3f3f46;
+  --muted: #6b7280;
+  --subtle: #9ca3af;
+  --line: #e5e7eb;
+  --line-soft: #f0f2f5;
+  --accent: #2563eb;
+  --accent-hover: #1d4ed8;
+  --accent-soft: #eff6ff;
+  --ok: #16a34a;
+  --ok-soft: #dcfce7;
+  --warn: #d97706;
+  --warn-soft: #fef3c7;
+  --warn-line: #fde68a;
+  --bad: #dc2626;
+  --bad-soft: #fee2e2;
+  --radius: 10px;
+  --shadow-card: 0 1px 2px rgba(15, 23, 42, 0.03);
+  --shadow-pill: 0 1px 2px rgba(15, 23, 42, 0.06), 0 0 0 1px rgba(15, 23, 42, 0.05);
+  --font: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", system-ui, sans-serif;
+  --mono: "SF Mono", "Cascadia Mono", Consolas, ui-monospace, Menlo, monospace;
+}
+
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; }
+body {
+  background: var(--canvas-bg);
+  color: var(--ink);
+  font: 13px/1.45 var(--font);
+  -webkit-font-smoothing: antialiased;
+  overflow: hidden;
+}
+
+.app {
+  display: flex;
+  height: 100%;
+  width: 100%;
+}
+
+/* Sidebar */
+.sidebar {
+  width: 216px;
+  flex: 0 0 216px;
+  background: var(--sidebar-bg);
+  border-right: 1px solid var(--line);
+  display: flex;
+  flex-direction: column;
+  user-select: none;
+}
+
+.brand {
+  height: 52px;
+  padding: 0 14px;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.brand-logo {
+  width: 24px;
+  height: 24px;
+  border-radius: 6px;
+  flex-shrink: 0;
+  box-shadow: 0 1px 2px rgba(0,0,0,.12);
+}
+.brand-name {
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--ink);
+  letter-spacing: -0.1px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.nav {
+  padding: 4px 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.nav-group {
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--muted);
+  padding: 12px 8px 5px;
+  letter-spacing: 0.2px;
+}
+.nav-group:first-child {
+  padding-top: 4px;
+}
+.nav-item {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  width: 100%;
+  height: 34px;
+  padding: 0 10px;
+  border-radius: 8px;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  color: var(--ink-2);
+  font: 13px/1 var(--font);
+  cursor: pointer;
+  text-align: left;
+  transition: background .12s ease, color .12s ease, box-shadow .12s ease;
+}
+.nav-item:hover {
+  background: rgba(15, 23, 42, 0.045);
+  color: var(--ink);
+}
+.nav-item.active {
+  background: #ffffff;
+  color: var(--ink);
+  font-weight: 600;
+  box-shadow: var(--shadow-pill);
+}
+.nav-icon {
+  width: 16px;
+  height: 16px;
+  flex: 0 0 16px;
+  color: var(--muted);
+}
+.nav-item.active .nav-icon {
+  color: var(--ink);
+}
+.nav-label {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.nav-badge {
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.nav-badge.warn {
+  color: var(--warn);
+}
+
+.sidebar-foot {
+  margin: auto 10px 10px;
+  padding: 9px 11px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.65);
+  border: 1px solid rgba(15, 23, 42, 0.06);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.foot-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 11.5px;
+}
+.foot-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 500;
+  color: var(--ink-2);
+}
+.foot-sub {
+  font-size: 11px;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.mono-meta {
+  font-family: var(--mono);
+  font-size: 11px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Status Dots */
+.state-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--ok);
+  display: inline-block;
+  flex: 0 0 7px;
+}
+.state-dot.off { background: #cbd5e1; }
+.state-dot.warn { background: var(--warn); }
+.state-dot.bad { background: var(--bad); }
+
+/* Right Main Pane */
+.main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--canvas-bg);
+}
+
+.topbar {
+  height: 52px;
+  flex: 0 0 52px;
+  padding: 0 24px;
+  border-bottom: 1px solid var(--line);
+  background: rgba(248, 249, 251, 0.9);
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.crumbs {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+}
+.crumb-muted {
+  font-size: 13.5px;
+  color: var(--muted);
+}
+.crumb-sep {
+  color: #cbd5e1;
+  font-size: 13px;
+}
+.crumbs h1 {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--ink);
+}
+.spacer { flex: 1; }
+
+.pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11.5px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: #ffffff;
+  color: var(--ink-2);
+  white-space: nowrap;
+}
+.pill.ok {
+  color: #15803d;
+  background: #f0fdf4;
+  border-color: #bbf7d0;
+}
+.pill.warn {
+  color: #b45309;
+  background: var(--warn-soft);
+  border-color: var(--warn-line);
+}
+.pill.bad {
+  color: var(--bad);
+  background: var(--bad-soft);
+  border-color: #fecaca;
+}
+.pill-link {
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-weight: 600;
+  text-decoration: underline;
+  padding: 0;
+  margin-left: 2px;
+  cursor: pointer;
+}
+
+.content {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 18px 24px 28px;
+}
+.pane {
+  display: none;
+  max-width: 760px;
+}
+.pane.active {
+  display: block;
+}
+.pane-desc {
+  margin: 0 0 16px;
+  color: var(--muted);
+  font-size: 12.5px;
+}
+
+/* Section Headers & Cards */
+.section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin: 18px 0 8px;
+}
+.section-head:first-of-type {
+  margin-top: 4px;
+}
+.section-title {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--muted);
+}
+.section-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.card {
+  background: var(--card-bg);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-card);
+  overflow: hidden;
+}
+.card + .card {
+  margin-top: 12px;
+}
+
+.card-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 13px 16px;
+  border-bottom: 1px solid var(--line-soft);
+  min-width: 0;
+}
+.card-row:last-child {
+  border-bottom: 0;
+}
+.card-row.dimmed {
+  opacity: 0.54;
+}
+
+.row-icon {
+  width: 34px;
+  height: 34px;
+  flex: 0 0 34px;
+  border-radius: 8px;
+  background: #f3f4f6;
+  border: 1px solid rgba(15, 23, 42, 0.05);
+  color: var(--ink-2);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.row-icon svg {
+  width: 17px;
+  height: 17px;
+}
+.row-icon.blue { background: #eff6ff; color: #2563eb; border-color: #dbeafe; }
+.row-icon.green { background: #f0fdf4; color: #16a34a; border-color: #dcfce7; }
+.row-icon.amber { background: #fffbeb; color: #d97706; border-color: #fef3c7; }
+.row-icon.violet { background: #f5f3ff; color: #7c3aed; border-color: #ede9fe; }
+.row-icon.slate { background: #f4f4f5; color: #3f3f46; border-color: #e4e4e7; }
+
+.row-main {
+  flex: 1;
+  min-width: 0;
+}
+.row-title {
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--ink);
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.row-sub {
+  font-size: 12px;
+  color: var(--muted);
+  margin-top: 2px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.row-sub.mono {
+  font-family: var(--mono);
+  font-size: 11.5px;
+}
+
+.row-ctrl {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+.row-ctrl.wide {
+  width: 250px;
+}
+.row-ctrl.xwide {
+  width: 280px;
+}
+
+.card-foot {
+  padding: 9px 16px;
+  background: #fafbfc;
+  border-top: 1px solid var(--line-soft);
+  font-size: 11.5px;
+  color: var(--muted);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+/* Controls */
+.switch {
+  position: relative;
+  display: inline-block;
+  width: 38px;
+  height: 22px;
+  flex-shrink: 0;
+  cursor: pointer;
+}
+.switch input {
+  opacity: 0;
+  width: 0;
+  height: 0;
+}
+.switch-track {
+  position: absolute;
+  inset: 0;
+  border-radius: 999px;
+  background: #d1d5db;
+  transition: background .16s ease;
+}
+.switch-track::after {
+  content: "";
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: #ffffff;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.2);
+  transition: transform .16s ease;
+}
+.switch input:checked + .switch-track {
+  background: var(--accent);
+}
+.switch input:checked + .switch-track::after {
+  transform: translateX(16px);
+}
+.switch input:focus-visible + .switch-track {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+input[type="text"],
+input[type="password"],
+select {
+  height: 32px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: #ffffff;
+  color: var(--ink);
+  padding: 0 10px;
+  font: 12.5px var(--font);
+  width: 100%;
+  min-width: 0;
+  transition: border-color .12s ease, box-shadow .12s ease;
+}
+input[type="text"]:focus,
+input[type="password"]:focus,
+select:focus {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12);
+}
+
+input[type="range"] {
+  flex: 1;
+  min-width: 0;
+  height: 18px;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+.val-badge {
+  min-width: 44px;
+  text-align: right;
+  font-family: var(--mono);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink-2);
+  background: #f3f4f6;
+  padding: 2px 7px;
+  border-radius: 5px;
+}
+
+.btn {
+  height: 31px;
+  padding: 0 12px;
+  border-radius: 7px;
+  border: 1px solid var(--line);
+  background: #ffffff;
+  color: var(--ink-2);
+  font: 12.5px/1 var(--font);
+  font-weight: 500;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background .12s ease, border-color .12s ease, color .12s ease;
+}
+.btn:hover {
+  background: #f3f4f6;
+  color: var(--ink);
+}
+.btn:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+.btn.primary {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #ffffff;
+}
+.btn.primary:hover {
+  background: var(--accent-hover);
+  border-color: var(--accent-hover);
+}
+.btn.sm {
+  height: 27px;
+  padding: 0 10px;
+  font-size: 12px;
+}
+.btn-icon {
+  width: 32px;
+  padding: 0;
+  flex: 0 0 32px;
+}
+
+.test-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+}
+
+/* Info & Alert Banners */
+.banner {
+  margin-top: 12px;
+  padding: 10px 13px;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  background: #f3f5f8;
+  color: var(--muted);
+  font-size: 12px;
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  line-height: 1.45;
+}
+.banner svg {
+  width: 15px;
+  height: 15px;
+  flex: 0 0 15px;
+  margin-top: 2px;
+}
+.banner.warn {
+  margin-top: 0;
+  margin-bottom: 14px;
+  background: #fffbeb;
+  border-color: var(--warn-line);
+  color: #92400e;
+}
+
+/* Hooks & Agent Badges */
+.agent-badge {
+  width: 32px;
+  height: 32px;
+  flex: 0 0 32px;
+  border-radius: 8px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: -0.3px;
+  border: 1px solid rgba(15, 23, 42, 0.06);
+}
+.agent-badge.codex { background: #eef2ff; color: #4338ca; }
+.agent-badge.claude { background: #fff7ed; color: #c2410c; }
+.agent-badge.gemini { background: #eff6ff; color: #1d4ed8; }
+.agent-badge.copilot { background: #f4f4f5; color: #18181b; }
+.agent-badge.omp { background: #ecfdf5; color: #047857; }
+.agent-badge.zcode { background: #f5f3ff; color: #6d28d9; }
+.agent-badge.agy { background: #f0f9ff; color: #0369a1; }
+.agent-badge.opencode { background: #fdf4ff; color: #a21caf; }
+.agent-badge.pi { background: #fefce8; color: #a16207; }
+.agent-badge.default { background: #f3f4f6; color: #4b5563; }
+
+.hook-state {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11.5px;
+  font-weight: 500;
+  color: var(--ok);
+}
+.hook-state.off {
+  color: var(--muted);
+}
+.tag {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 6px;
+  border-radius: 4px;
+  font-size: 11px;
+  font-weight: 500;
+  background: #f3f4f6;
+  color: var(--muted);
+}
+.tag.ok { background: var(--ok-soft); color: #15803d; }
+.tag.warn { background: var(--warn-soft); color: #b45309; }
+.tag.bad { background: var(--bad-soft); color: var(--bad); }
+.tag.blue { background: var(--accent-soft); color: var(--accent); }
+
+/* Events List */
+.events {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.events li {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--line-soft);
+}
+.events li:last-child {
+  border-bottom: 0;
+}
+.event-body {
+  flex: 1;
+  min-width: 0;
+}
+.event-head {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex-wrap: wrap;
+}
+.event-agent {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink);
+}
+.event-time {
+  margin-left: auto;
+  font-family: var(--mono);
+  font-size: 11px;
+  color: var(--subtle);
+  font-variant-numeric: tabular-nums;
+}
+.event-text {
+  margin-top: 4px;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--ink-2);
+  word-break: break-word;
+}
+
+.empty-state {
+  padding: 40px 20px;
+  text-align: center;
+  color: var(--muted);
+}
+.empty-state svg {
+  width: 28px;
+  height: 28px;
+  color: #cbd5e1;
+  margin-bottom: 8px;
+}
+.empty-title {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink-2);
+}
+.empty-sub {
+  font-size: 12px;
+  color: var(--muted);
+  margin-top: 3px;
+}
+
+@media (max-width: 680px) {
+  body { overflow: auto; }
+  .app { flex-direction: column; height: auto; min-height: 100%; }
+  .sidebar { width: 100%; flex: none; border-right: 0; border-bottom: 1px solid var(--line); }
+  .nav { flex-direction: row; flex-wrap: wrap; padding: 6px 10px 10px; gap: 6px; }
+  .nav-group { display: none; }
+  .nav-item { width: auto; flex: 1 1 auto; }
+  .sidebar-foot { display: none; }
+  .topbar { padding: 0 16px; }
+  .content { padding: 14px 16px 24px; overflow: visible; }
+  .card-row { flex-wrap: wrap; }
+  .row-ctrl.wide, .row-ctrl.xwide { width: 100%; }
+}
 </style>
 </head>
 <body>
-<div class="top">
-  <h1>Agent Voice Notify</h1>
-  <span id="queue" class="pill">队列 0</span>
-  <span id="engine" class="pill">TTS</span>
-  <span id="paused" class="pill warn" style="display:none">已暂停</span>
-  <span class="spacer"></span>
+<div class="app">
+  <aside class="sidebar">
+    <div class="brand">
+      <img class="brand-logo" src="/icon.png" alt="">
+      <span class="brand-name">Agent Voice Notify</span>
+    </div>
+
+    <nav class="nav" aria-label="主导航">
+      <div class="nav-group">设置</div>
+      <button class="nav-item active" type="button" data-tab="notify">
+        <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>
+        <span class="nav-label">通知与语音</span>
+        <span id="navNotifyBadge" class="nav-badge"><span class="state-dot"></span></span>
+      </button>
+      <button class="nav-item" type="button" data-tab="summary">
+        <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.9 4.6L18.5 9.5l-4.6 1.9L12 16l-1.9-4.6L5.5 9.5l4.6-1.9L12 3z"/><path d="M19 16l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8.8-2z"/></svg>
+        <span class="nav-label">播报与摘要</span>
+        <span id="navSummaryBadge" class="nav-badge">AI</span>
+      </button>
+
+      <div class="nav-group">集成与观测</div>
+      <button class="nav-item" type="button" data-tab="hooks">
+        <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M9 17H7A5 5 0 0 1 7 7h2"/><path d="M15 7h2a5 5 0 1 1 0 10h-2"/><line x1="8" y1="12" x2="16" y2="12"/></svg>
+        <span class="nav-label">Hooks</span>
+        <span id="navHooksBadge" class="nav-badge">—</span>
+      </button>
+      <button class="nav-item" type="button" data-tab="recent">
+        <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15.5 14"/></svg>
+        <span class="nav-label">最近播报</span>
+        <span id="navRecentBadge" class="nav-badge">0</span>
+      </button>
+    </nav>
+
+    <div class="sidebar-foot">
+      <div class="foot-row">
+        <span class="foot-status">
+          <span id="footDot" class="state-dot"></span>
+          <span id="footState">运行中</span>
+        </span>
+        <span id="queue" class="mono-meta">队列 0</span>
+      </div>
+      <div id="engine" class="foot-sub">TTS 待机</div>
+    </div>
+  </aside>
+
+  <div class="main">
+    <header class="topbar">
+      <div class="crumbs">
+        <span id="crumbGroup" class="crumb-muted">设置</span>
+        <span class="crumb-sep">/</span>
+        <h1 id="crumbTitle">通知与语音</h1>
+      </div>
+      <span class="spacer"></span>
+      <span id="paused" class="pill warn" style="display:none">
+        <span class="state-dot warn"></span>
+        <span id="pausedLabel">已暂停</span>
+        <button id="resumeQuick" class="pill-link" type="button">恢复</button>
+      </span>
+      <span id="statusText" class="pill ok" style="display:none"></span>
+    </header>
+
+    <main class="content">
+      <!-- Tab 1: Notify & Voice -->
+      <section class="pane active" data-pane="notify">
+        <p class="pane-desc">当编码 Agent 完成当前轮次时，通过系统默认音频设备播报简短中文提示。</p>
+
+        <div id="ttsWarnBanner" class="banner warn" style="display:none">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+          <span id="ttsWarnText"></span>
+        </div>
+
+        <div class="section-head"><span class="section-title">主控制</span></div>
+        <div class="card">
+          <div class="card-row">
+            <span class="row-icon blue">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+            </span>
+            <div class="row-main">
+              <div class="row-title">启用语音通知</div>
+              <div id="notifyStateDesc" class="row-sub">监听本地 Hook 事件并自动语音播报</div>
+            </div>
+            <div class="row-ctrl">
+              <label class="switch" aria-label="启用语音通知">
+                <input id="enabled" type="checkbox">
+                <span class="switch-track"></span>
+              </label>
+            </div>
+          </div>
+
+          <div class="card-row">
+            <span class="row-icon amber">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+            </span>
+            <div class="row-main">
+              <div class="row-title">临时免打扰</div>
+              <div class="row-sub">在会议或专注时段暂停语音，到期自动恢复</div>
+            </div>
+            <div class="row-ctrl">
+              <button id="pause30" class="btn" type="button">暂停 30 分钟</button>
+              <button id="resume" class="btn" type="button">恢复播报</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="section-head"><span class="section-title">语音输出</span></div>
+        <div class="card">
+          <div class="card-row">
+            <span class="row-icon slate">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/></svg>
+            </span>
+            <div class="row-main">
+              <div class="row-title">播报音量</div>
+              <div class="row-sub">调整语音合成播放响度</div>
+            </div>
+            <div class="row-ctrl wide">
+              <input id="volume" type="range" min="0" max="100" step="1">
+              <span id="volumeV" class="val-badge">70%</span>
+            </div>
+          </div>
+
+          <div class="card-row">
+            <span class="row-icon slate">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 14l4-4"/><path d="M3.34 19a10 10 0 1 1 17.32 0"/></svg>
+            </span>
+            <div class="row-main">
+              <div class="row-title">播报语速</div>
+              <div class="row-sub">支持 0.5x – 2.0x 倍速，推荐 1.5x</div>
+            </div>
+            <div class="row-ctrl wide">
+              <input id="rate" type="range" min="0.5" max="2" step="0.1">
+              <span id="rateV" class="val-badge">1.5x</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="section-head"><span class="section-title">语音试听</span></div>
+        <div class="card">
+          <div class="card-row">
+            <span class="row-icon green">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><polygon points="5 3 19 12 5 21 5 3"/></svg>
+            </span>
+            <div class="row-main">
+              <div class="test-bar">
+                <input id="testText" type="text" placeholder="输入试听文本，留空将播报默认测试语音…">
+                <button id="test" class="btn primary" type="button">试听</button>
+              </div>
+            </div>
+          </div>
+          <div class="card-foot">
+            <span id="engineDetail">首选 Edge TTS，离线自动回退系统语音</span>
+            <span>系统默认输出设备</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- Tab 2: Summary & Policy -->
+      <section class="pane" data-pane="summary">
+        <p class="pane-desc">配置语音播报的详略粒度、触发条件以及助手回复的摘要生成方式。</p>
+
+        <div class="section-head"><span class="section-title">播报规则</span></div>
+        <div class="card">
+          <div class="card-row">
+            <span class="row-icon blue">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="6" x2="20" y2="6"/><line x1="4" y1="12" x2="16" y2="12"/><line x1="4" y1="18" x2="12" y2="18"/></svg>
+            </span>
+            <div class="row-main">
+              <div class="row-title">播报详略</div>
+              <div class="row-sub">控制只读 Agent 名称，还是附带一句话结果摘要与耗时</div>
+            </div>
+            <div class="row-ctrl xwide">
+              <select id="verbosity"></select>
+            </div>
+          </div>
+
+          <div class="card-row">
+            <span class="row-icon amber">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+            </span>
+            <div class="row-main">
+              <div class="row-title">触发时机</div>
+              <div class="row-sub">按任务结束频率或耗时筛选需要播报的事件</div>
+            </div>
+            <div class="row-ctrl xwide">
+              <select id="trigger"></select>
+            </div>
+          </div>
+        </div>
+
+        <div class="section-head"><span class="section-title">智能摘要</span></div>
+        <div class="card">
+          <div class="card-row">
+            <span class="row-icon violet">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.9 4.6L18.5 9.5l-4.6 1.9L12 16l-1.9-4.6L5.5 9.5l4.6-1.9L12 3z"/></svg>
+            </span>
+            <div class="row-main">
+              <div class="row-title">摘要方式</div>
+              <div class="row-sub">使用 DeepSeek 提炼中文短句，或直接截取本地首句结果</div>
+            </div>
+            <div class="row-ctrl xwide">
+              <select id="summaryMode"></select>
+            </div>
+          </div>
+
+          <div id="modelRow" class="card-row">
+            <span class="row-icon slate">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="2"/><rect x="9" y="9" width="6" height="6"/><line x1="9" y1="1" x2="9" y2="4"/><line x1="15" y1="1" x2="15" y2="4"/><line x1="9" y1="20" x2="9" y2="23"/><line x1="15" y1="20" x2="15" y2="23"/></svg>
+            </span>
+            <div class="row-main">
+              <div class="row-title">摘要模型</div>
+              <div class="row-sub">默认使用低延迟的 deepseek-flash</div>
+            </div>
+            <div class="row-ctrl xwide">
+              <input id="model" type="text" placeholder="deepseek-flash">
+            </div>
+          </div>
+
+          <div id="apiKeyRow" class="card-row">
+            <span class="row-icon slate">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M21 2l-2 2m-7.61 7.61a5.5 5.5 0 1 1-7.778 7.778 5.5 5.5 0 0 1 7.777-7.777zm0 0L15.5 7.5m0 0l3 3L22 7l-3-3m-3.5 3.5L19 4"/></svg>
+            </span>
+            <div class="row-main">
+              <div class="row-title">API Key</div>
+              <div class="row-sub">仅保存在本机 ~/.agent-voice-notify/config.json</div>
+            </div>
+            <div class="row-ctrl xwide">
+              <input id="apiKey" type="password" placeholder="sk-..." autocomplete="off" spellcheck="false">
+              <button id="toggleKey" class="btn btn-icon" type="button" title="显示或隐藏 API Key" aria-label="显示或隐藏 API Key">
+                <svg id="eyeIcon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <div class="banner">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>
+          <span>摘要只读取最后一条回复或 transcript 工作记录，不会朗读本地项目路径，也不会复述你的 prompt。</span>
+        </div>
+      </section>
+
+      <!-- Tab 3: Hooks -->
+      <section class="pane" data-pane="hooks">
+        <p class="pane-desc">自动为本机与 WSL 中的编码 Agent 配置结束回调；启动时会自动检查并修复缺失项。</p>
+
+        <div id="codexBanner" class="banner warn" style="display:none">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+          <span id="codexNote"></span>
+        </div>
+
+        <div class="section-head">
+          <span id="localHooksTitle" class="section-title">本机 Hooks</span>
+          <div class="section-actions">
+            <span id="hookMsg" class="mono-meta"></span>
+            <span id="hookCount" class="tag">—</span>
+            <button id="installHooks" class="btn sm primary" type="button">安装 / 修复 Hooks</button>
+          </div>
+        </div>
+        <div id="winHooks" class="card"></div>
+
+        <div id="wslGroup" style="display:none">
+          <div id="wslHooks"></div>
+        </div>
+      </section>
+
+      <!-- Tab 4: Recent Announcements -->
+      <section class="pane" data-pane="recent">
+        <p class="pane-desc">查看最近触发并送入语音队列的播报历史记录。</p>
+
+        <div class="section-head">
+          <span id="recentSummary" class="section-title">播报记录</span>
+          <div class="section-actions">
+            <button id="refreshEvents" class="btn sm" type="button">刷新</button>
+          </div>
+        </div>
+        <div class="card">
+          <ul id="events" class="events"></ul>
+          <div id="emptyEvents" class="empty-state" style="display:none">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/></svg>
+            <div class="empty-title">还没有播报记录</div>
+            <div class="empty-sub">可在「通知与语音」中点击试听，或等待 Agent 完成一轮任务</div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
 </div>
-<main class="board">
-  <section class="tile accent notify">
-    <h2>通知</h2>
-    <div class="body">
-      <div class="row" style="justify-content:space-between">
-        <label class="sw"><input id="enabled" type="checkbox"> 启用通知</label>
-        <span id="statusText" class="val"></span>
-      </div>
-      <div class="row"><label style="width:34px">音量</label><input id="volume" type="range" min="0" max="100" step="1"><span id="volumeV" class="val" style="width:34px;text-align:right"></span></div>
-      <div class="row"><label style="width:34px">语速</label><input id="rate" type="range" min="0.5" max="2" step="0.1"><span id="rateV" class="val" style="width:42px;text-align:right"></span></div>
-      <div class="row" style="margin-top:7px"><input id="testText" type="text" size="1" placeholder="试听文本，留空用默认"></div>
-      <div class="row" style="margin-top:6px">
-        <button id="test" class="primary">试听</button>
-        <button id="pause30">暂停 30 分钟</button>
-        <button id="resume">恢复</button>
-      </div>
-    </div>
-  </section>
 
-  <section class="tile summary">
-    <h2>播报与摘要</h2>
-    <div class="body">
-      <div class="grid2" style="display:block">
-        <div class="field"><label>详略</label><select id="verbosity"></select></div>
-        <div class="field"><label>触发</label><select id="trigger"></select></div>
-        <div class="field"><label>摘要</label><select id="summaryMode"></select></div>
-        <div class="field"><label>模型</label><input id="model" type="text" size="1" placeholder="deepseek-flash"></div>
-        <div class="field full"><label>API Key</label><input id="apiKey" type="text" size="1" placeholder="sk-..."></div>
-      </div>
-      <div class="note">摘要只读取最后一条回复或 transcript 工作记录，不会复述你的 prompt。</div>
-    </div>
-  </section>
-
-  <section class="tile hooks">
-    <h2>Hooks</h2>
-    <div class="body" style="display:flex;flex-direction:column;gap:6px;overflow:visible">
-      <div id="hookCount" class="note" style="margin:0">—</div>
-      <div class="hookcols">
-        <div class="hookgroup"><h3 id="localHooksTitle">Windows</h3><div id="winHooks" class="hookchips"></div></div>
-        <div class="hookgroup" id="wslGroup"><h3>WSL</h3><div id="wslHooks" class="hookchips"></div></div>
-      </div>
-      <div class="foot"><button id="installHooks" class="primary">安装 / 修复 Hooks</button><span id="codexNote" class="note" style="margin:0"></span><span id="hookMsg" class="note" style="margin:0"></span></div>
-    </div>
-  </section>
-
-  <section class="tile recent">
-    <h2>最近播报</h2>
-    <div class="body" style="padding-top:4px">
-      <ul id="events" class="events"></ul>
-      <div id="emptyEvents" class="empty" style="display:none">还没有播报</div>
-    </div>
-  </section>
-</main>
 <script>
 const $ = (id) => document.getElementById(id);
-const verbosity = [["minimal","极简 · 只说 agent 和项目"],["standard","标准 · 加一句摘要"],["detailed","详细 · 加本轮耗时"]];
-const triggers = [["every_turn","每轮结束"],["long_task","仅长任务"],["completion_only","仅完成 / 阻塞 / 出错"]];
-const summaryModes = [["deepseek","DeepSeek 短摘要"],["local","本地截取"]];
+
+const TAB_META = {
+  notify: { group: "设置", title: "通知与语音" },
+  summary: { group: "设置", title: "播报与摘要" },
+  hooks: { group: "集成与观测", title: "Hooks" },
+  recent: { group: "集成与观测", title: "最近播报" },
+};
+
+const verbosity = [
+  ["minimal", "极简 · 只说 Agent 与状态"],
+  ["standard", "标准 · 加一句中文摘要"],
+  ["detailed", "详细 · 加摘要与本轮耗时"],
+];
+const triggers = [
+  ["every_turn", "每轮结束"],
+  ["long_task", "仅长任务"],
+  ["completion_only", "仅完成 / 阻塞 / 出错"],
+];
+const summaryModes = [
+  ["deepseek", "DeepSeek 短摘要"],
+  ["local", "本地截取"],
+];
+
+const AGENT_NAMES = {
+  agy: "Antigravity",
+  claude: "Claude",
+  codex: "Codex",
+  copilot: "Copilot",
+  gemini: "Gemini",
+  magpie: "Magpie",
+  omp: "OMP",
+  opencode: "OpenCode",
+  pi: "Pi",
+  zcode: "ZCode",
+};
+
 let cfg = null;
+let platform = "windows";
 let saveTimer = null;
-let statusTimer = null;
+let saveStatusTimer = null;
+
+function esc(s) {
+  return String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+}
 
 function fillSelect(el, values, selected) {
-  el.innerHTML = values.map(([v, label]) => `<option value="${v}"${v === selected ? " selected" : ""}>${label}</option>`).join("");
+  el.innerHTML = values
+    .map(([v, label]) => `<option value="${v}"${v === selected ? " selected" : ""}>${label}</option>`)
+    .join("");
 }
-function esc(s) { return String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c])); }
-function patch(part) {
-  cfg = {...cfg, ...part};
-  clearTimeout(saveTimer);
-  saveTimer = setTimeout(async () => {
-    const r = await fetch("/api/config", {method:"PATCH", headers:{"content-type":"application/json"}, body:JSON.stringify(part)});
-    if (r.ok) { cfg = await r.json(); setStatus("已保存"); }
-    else setStatus("保存失败", true);
-  }, 180);
+
+function shortPath(p) {
+  const s = String(p || "");
+  if (!s) return "";
+  return s
+    .replace(/^\/Users\/[^/]+/, "~")
+    .replace(/^\/home\/[^/]+/, "~")
+    .replace(/^[A-Za-z]:\\Users\\[^\\]+/, "~");
 }
-let saveStatusTimer = null;
-let platform = "windows";
+
+function baseAgentKey(agent) {
+  const raw = String(agent || "").toLowerCase();
+  if (raw.startsWith("wsl:")) {
+    const parts = raw.split(":");
+    return parts[parts.length - 1] || "wsl";
+  }
+  return raw;
+}
+
+function agentBadgeInfo(agent, label) {
+  const key = baseAgentKey(agent);
+  const map = {
+    codex: ["codex", "Cx"],
+    claude: ["claude", "Cl"],
+    gemini: ["gemini", "Gm"],
+    copilot: ["copilot", "Cp"],
+    omp: ["omp", "OM"],
+    zcode: ["zcode", "ZC"],
+    agy: ["agy", "Ag"],
+    opencode: ["opencode", "OC"],
+    pi: ["pi", "Pi"],
+    wsl: ["default", "WS"],
+  };
+  if (map[key]) return map[key];
+  const clean = String(label || agent || "?").trim();
+  return ["default", clean.slice(0, 2).toUpperCase()];
+}
+
+function formatEngine(tts) {
+  const e = tts?.engine || "";
+  if (e === "edge") return "Edge TTS";
+  if (e === "sapi") return "Windows 系统语音";
+  if (e === "say") return "macOS say";
+  if (e === "espeak") return "eSpeak";
+  return "TTS 就绪（自动）";
+}
+
+function formatClock(ms) {
+  if (!ms) return "";
+  const d = new Date(ms);
+  const now = new Date();
+  const pad = (n) => String(n).padStart(2, "0");
+  const hms = `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
+  const sameDay = d.toDateString() === now.toDateString();
+  return sameDay ? hms : `${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${hms}`;
+}
+
+function formatHHMM(ms) {
+  const d = new Date(ms);
+  return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
+}
+
+function formatDuration(ms) {
+  if (!ms || ms < 1000) return "";
+  const sec = Math.round(ms / 1000);
+  if (sec < 60) return `${sec}s`;
+  const m = Math.floor(sec / 60);
+  const r = sec % 60;
+  return r ? `${m}m ${r}s` : `${m}m`;
+}
+
+function switchTab(tab) {
+  if (!TAB_META[tab]) tab = "notify";
+  document.querySelectorAll(".nav-item").forEach((btn) => {
+    btn.classList.toggle("active", btn.dataset.tab === tab);
+  });
+  document.querySelectorAll(".pane").forEach((pane) => {
+    pane.classList.toggle("active", pane.dataset.pane === tab);
+  });
+  $("crumbGroup").textContent = TAB_META[tab].group;
+  $("crumbTitle").textContent = TAB_META[tab].title;
+  try { localStorage.setItem("avn.activeTab", tab); } catch {}
+  if (location.hash !== "#" + tab) {
+    history.replaceState(null, "", "#" + tab);
+  }
+}
+
 function setStatus(text, bad) {
   clearTimeout(saveStatusTimer);
   const el = $("statusText");
-  el.textContent = text;
-  el.style.color = bad ? "#ffe0e0" : "";
-  if (text && !bad) {
-    saveStatusTimer = setTimeout(() => { el.textContent = ""; }, 1600);
+  if (!text) {
+    el.style.display = "none";
+    el.textContent = "";
+    return;
   }
+  el.textContent = text;
+  el.className = "pill " + (bad ? "bad" : "ok");
+  el.style.display = "";
+  if (!bad) {
+    saveStatusTimer = setTimeout(() => {
+      el.style.display = "none";
+    }, 1800);
+  }
+}
+
+function patch(part) {
+  cfg = { ...(cfg || {}), ...part };
+  syncDerivedUI();
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(async () => {
+    try {
+      const r = await fetch("/api/config", {
+        method: "PATCH",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify(part),
+      });
+      if (r.ok) {
+        cfg = await r.json();
+        syncDerivedUI();
+        setStatus("已保存");
+      } else {
+        setStatus("保存失败", true);
+      }
+    } catch {
+      setStatus("保存失败", true);
+    }
+  }, 200);
+}
+
+function syncDerivedUI() {
+  if (!cfg) return;
+  const isPaused = Boolean(cfg.pausedUntil && cfg.pausedUntil > Date.now());
+  const isEnabled = Boolean(cfg.enabled);
+  const mode = cfg.summary?.mode || "deepseek";
+
+  $("paused").style.display = isPaused ? "" : "none";
+  if (isPaused) {
+    $("pausedLabel").textContent = `已暂停至 ${formatHHMM(cfg.pausedUntil)}`;
+  }
+  $("resume").disabled = !isPaused;
+
+  const footDot = $("footDot");
+  const navDot = $("navNotifyBadge");
+  if (!isEnabled) {
+    footDot.className = "state-dot off";
+    $("footState").textContent = "通知已关闭";
+    navDot.innerHTML = `<span class="state-dot off" title="已关闭"></span>`;
+    $("notifyStateDesc").textContent = "总开关已关闭，收到 Agent 事件后不会播报语音";
+  } else if (isPaused) {
+    footDot.className = "state-dot warn";
+    $("footState").textContent = "暂停播报中";
+    navDot.innerHTML = `<span class="state-dot warn" title="已暂停"></span>`;
+    $("notifyStateDesc").textContent = `临时静音中，将于 ${formatHHMM(cfg.pausedUntil)} 自动恢复播报`;
+  } else {
+    footDot.className = "state-dot";
+    $("footState").textContent = "运行中";
+    navDot.innerHTML = `<span class="state-dot" title="运行中"></span>`;
+    $("notifyStateDesc").textContent = "正常监听中 · 收到 Agent 结束事件后自动播报";
+  }
+
+  $("navSummaryBadge").textContent = mode === "deepseek" ? "AI" : "本地";
+  $("modelRow").classList.toggle("dimmed", mode !== "deepseek");
+  $("apiKeyRow").classList.toggle("dimmed", mode !== "deepseek");
 }
 
 function applyConfig(c) {
   cfg = c;
   $("enabled").checked = !!c.enabled;
   $("volume").value = c.volume;
-  $("volumeV").textContent = Math.round(c.volume);
+  $("volumeV").textContent = Math.round(c.volume) + "%";
   const mult = 1 + Number(c.rate || 0) / 10;
   $("rate").value = mult.toFixed(1);
   $("rateV").textContent = mult.toFixed(1) + "x";
@@ -186,38 +1242,124 @@ function applyConfig(c) {
   fillSelect($("summaryMode"), summaryModes, c.summary?.mode || "deepseek");
   $("model").value = c.summary?.model || "deepseek-flash";
   $("apiKey").value = c.summary?.apiKey || "";
-  $("paused").style.display = c.pausedUntil && c.pausedUntil > Date.now() ? "" : "none";
+  syncDerivedUI();
+}
+
+function renderHookRow(a) {
+  const label = a.label || a.agent;
+  const [cls, code] = agentBadgeInfo(a.agent, label);
+  const file = shortPath(a.file);
+  const stateHtml = a.installed
+    ? `<span class="hook-state"><span class="state-dot"></span>已安装</span>`
+    : `<span class="hook-state off"><span class="state-dot off"></span>未安装</span>`;
+  const extraNote = a.agent === "codex" && a.note ? `<span class="tag warn">${esc(a.note)}</span>` : "";
+
+  return `<div class="card-row">
+    <span class="agent-badge ${cls}">${esc(code)}</span>
+    <div class="row-main">
+      <div class="row-title">
+        <span>${esc(label)}</span>
+        ${stateHtml}
+        ${extraNote}
+      </div>
+      ${file ? `<div class="row-sub mono" title="${esc(a.file || "")}">${esc(file)}</div>` : ""}
+    </div>
+  </div>`;
 }
 
 function renderHooks(agents) {
   const localLabel = platform === "darwin" ? "macOS" : platform === "linux" ? "Linux" : "Windows";
-  const win = agents.filter(a => !String(a.agent).startsWith("wsl"));
-  const wsl = agents.filter(a => String(a.agent).startsWith("wsl:"));
+  const win = agents.filter((a) => !String(a.agent).startsWith("wsl"));
+  const wsl = agents.filter((a) => String(a.agent).startsWith("wsl"));
   const hasWSL = platform === "windows" && wsl.length > 0;
-  const count = (list) => list.filter(a => a.installed).length;
-  $("localHooksTitle").textContent = localLabel;
+  const count = (list) => list.filter((a) => a.installed).length;
+
+  const totalInstalled = count(win) + (hasWSL ? count(wsl) : 0);
+  const totalAll = win.length + (hasWSL ? wsl.length : 0);
+
+  $("localHooksTitle").textContent = `${localLabel} 环境`;
+  $("hookCount").textContent = `${localLabel} ${count(win)}/${win.length}` + (hasWSL ? ` · WSL ${count(wsl)}/${wsl.length}` : "");
+  $("hookCount").className = "tag " + (totalInstalled === totalAll && totalAll > 0 ? "ok" : "warn");
+
+  const navBadge = $("navHooksBadge");
+  navBadge.textContent = totalAll ? `${totalInstalled}/${totalAll}` : "—";
+  navBadge.className = "nav-badge" + (totalAll && totalInstalled < totalAll ? " warn" : "");
+
+  $("winHooks").innerHTML = win.length
+    ? win.map(renderHookRow).join("")
+    : `<div class="empty-state"><div class="empty-sub">未检测到可配置的客户端</div></div>`;
+
   $("wslGroup").style.display = hasWSL ? "" : "none";
-  $("hookCount").textContent = `${localLabel} ${count(win)}/${win.length}` + (hasWSL ? ` · WSL ${count(wsl)}/${wsl.length}` : "") + ` · 绿点=已安装，灰点=未安装`;
-  const line = (a) => `<span class="hookline" title="${a.installed ? "已安装" : "未安装"}"><span class="dot ${a.installed ? "" : "off"}"></span><span>${esc(a.label || a.agent)}</span>${a.installed ? "" : '<span class="missing">未安装</span>'}</span>`;
-  $("winHooks").innerHTML = win.length ? win.map(line).join("") : `<div class="empty">未检测到</div>`;
-  const multipleDistros = new Set(wsl.map(a => a.note || "")).size > 1;
-  let html = "";
-  let last = "";
-  for (const a of wsl) {
-    if (multipleDistros && a.note !== last) { html += `<div class="hookdistro">${esc(a.note || "")}</div>`; last = a.note; }
-    html += line(a);
+  if (hasWSL) {
+    const groups = new Map();
+    for (const a of wsl) {
+      const d = a.note || "WSL";
+      if (!groups.has(d)) groups.set(d, []);
+      groups.get(d).push(a);
+    }
+    const multi = groups.size > 1;
+    let html = "";
+    for (const [distro, items] of groups.entries()) {
+      const title = multi ? `WSL · ${distro}` : `WSL 环境${distro && distro !== "WSL" ? " · " + distro : ""}`;
+      html += `<div class="section-head"><span class="section-title">${esc(title)}</span><span class="tag ${count(items) === items.length ? "ok" : "warn"}">${count(items)}/${items.length}</span></div>`;
+      html += `<div class="card">${items.map(renderHookRow).join("")}</div>`;
+    }
+    $("wslHooks").innerHTML = html;
+  } else {
+    $("wslHooks").innerHTML = "";
   }
-  $("wslHooks").innerHTML = html;
-  const codex = win.find(a => a.agent === "codex" && a.note);
-  $("codexNote").textContent = codex ? codex.note : "";
+
+  const codex = win.find((a) => a.agent === "codex" && a.note);
+  $("codexBanner").style.display = codex ? "" : "none";
+  $("codexNote").textContent = codex ? `Codex：${codex.note}` : "";
+}
+
+function eventStateTag(e) {
+  if (e.kind === "manual") return `<span class="tag blue">手动播报</span>`;
+  if (e.state === "error") return `<span class="tag bad">出错</span>`;
+  if (e.state === "blocked") return `<span class="tag warn">等你确认</span>`;
+  return `<span class="tag ok">完成</span>`;
 }
 
 function renderEvents(events) {
+  const items = Array.isArray(events) ? events : [];
+  $("navRecentBadge").textContent = String(items.length);
+  $("recentSummary").textContent = items.length ? `最近 ${items.length} 条播报` : "播报记录";
+
   const list = $("events");
-  list.innerHTML = events.map(e => {
-    return `<li><span class="a">${esc(e.agent || "—")}</span><span class="x">${esc(e.text || "")}</span></li>`;
-  }).join("");
-  $("emptyEvents").style.display = events.length ? "none" : "block";
+  if (!items.length) {
+    list.innerHTML = "";
+    $("emptyEvents").style.display = "";
+    return;
+  }
+  $("emptyEvents").style.display = "none";
+
+  list.innerHTML = items
+    .map((e) => {
+      const rawAgent = e.agent || "unknown";
+      const displayName = AGENT_NAMES[rawAgent] || rawAgent || "—";
+      const [cls, code] = agentBadgeInfo(rawAgent, displayName);
+      const wslTag = e.distro ? `<span class="tag">WSL · ${esc(e.distro)}</span>` : "";
+      const dur = formatDuration(e.durationMs);
+      const durTag = dur ? `<span class="tag">用时 ${esc(dur)}</span>` : "";
+      const time = formatClock(e.ts);
+      const text = e.text || e.message || "";
+
+      return `<li>
+        <span class="agent-badge ${cls}">${esc(code)}</span>
+        <div class="event-body">
+          <div class="event-head">
+            <span class="event-agent">${esc(displayName)}</span>
+            ${wslTag}
+            ${eventStateTag(e)}
+            ${durTag}
+            <span class="event-time">${esc(time)}</span>
+          </div>
+          <div class="event-text">${esc(text)}</div>
+        </div>
+      </li>`;
+    })
+    .join("");
 }
 
 async function loadStatus() {
@@ -225,46 +1367,156 @@ async function loadStatus() {
     const s = await (await fetch("/api/status")).json();
     platform = s.platform || platform;
     $("queue").textContent = `队列 ${s.queue?.size || 0}`;
-    $("engine").textContent = s.tts?.engine || "TTS";
-    if (s.config && !cfg) applyConfig(s.config);
-    else if (s.config) $("paused").style.display = s.config.pausedUntil > Date.now() ? "" : "none";
+    const engLabel = formatEngine(s.tts);
+    $("engine").textContent = engLabel;
+    $("engineDetail").textContent = `当前引擎：${engLabel}`;
+
+    if (s.tts?.error) {
+      $("ttsWarnBanner").style.display = "";
+      $("ttsWarnText").textContent = `Edge TTS 暂不可用，已回退本地语音：${s.tts.error}`;
+    } else {
+      $("ttsWarnBanner").style.display = "none";
+      $("ttsWarnText").textContent = "";
+    }
+
+    if (s.config && !cfg) {
+      applyConfig(s.config);
+    } else if (s.config) {
+      cfg.pausedUntil = s.config.pausedUntil;
+      cfg.enabled = s.config.enabled;
+      $("enabled").checked = !!s.config.enabled;
+      syncDerivedUI();
+    }
     renderHooks(s.agents || []);
-  } catch (e) { setStatus("连接失败", true); }
+  } catch {
+    setStatus("连接守护进程失败", true);
+  }
 }
 
 async function loadEvents() {
-  try { renderEvents(await (await fetch("/api/events?limit=20")).json()); } catch {}
+  try {
+    renderEvents(await (await fetch("/api/events?limit=50")).json());
+  } catch {}
+}
+
+async function setPause(minutes) {
+  try {
+    const r = await (
+      await fetch("/api/pause", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ minutes }),
+      })
+    ).json();
+    if (cfg) cfg.pausedUntil = r.pausedUntil || 0;
+    syncDerivedUI();
+    setStatus(minutes > 0 ? "已暂停 30 分钟" : "已恢复播报");
+  } catch {
+    setStatus("操作失败", true);
+  }
+}
+
+async function triggerTest() {
+  const text = $("testText").value;
+  try {
+    await fetch("/api/test", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ text }),
+    });
+    setStatus("已加入试听队列");
+  } catch {
+    setStatus("试听失败", true);
+  }
 }
 
 async function init() {
+  const hashTab = location.hash.replace(/^#/, "");
+  let savedTab = "notify";
+  try { savedTab = localStorage.getItem("avn.activeTab") || "notify"; } catch {}
+  switchTab(TAB_META[hashTab] ? hashTab : savedTab);
+
+  document.querySelectorAll(".nav-item").forEach((btn) => {
+    btn.addEventListener("click", () => switchTab(btn.dataset.tab));
+  });
+
   fillSelect($("verbosity"), verbosity, "standard");
   fillSelect($("trigger"), triggers, "every_turn");
   fillSelect($("summaryMode"), summaryModes, "deepseek");
-  try { applyConfig(await (await fetch("/api/config")).json()); } catch {}
-  await loadStatus(); await loadEvents();
 
-  $("enabled").onchange = () => patch({enabled: $("enabled").checked});
-  $("volume").oninput = () => { const v = Number($("volume").value); $("volumeV").textContent = Math.round(v); patch({volume: v}); };
-  $("rate").oninput = () => { const mult = Number($("rate").value); $("rateV").textContent = mult.toFixed(1) + "x"; patch({rate: (mult - 1) * 10}); };
-  $("verbosity").onchange = () => patch({verbosity: $("verbosity").value});
-  $("trigger").onchange = () => patch({trigger: $("trigger").value});
-  $("summaryMode").onchange = () => patch({summary: {...(cfg?.summary || {}), mode: $("summaryMode").value}});
-  $("model").onchange = () => patch({summary: {...(cfg?.summary || {}), model: $("model").value}});
-  $("apiKey").onchange = () => patch({summary: {...(cfg?.summary || {}), apiKey: $("apiKey").value}});
-  $("test").onclick = async () => { const text = $("testText").value; await fetch("/api/test", {method:"POST", headers:{"content-type":"application/json"}, body:JSON.stringify({text})}); setStatus("已试听"); };
-  $("pause30").onclick = async () => { await fetch("/api/pause", {method:"POST", headers:{"content-type":"application/json"}, body:JSON.stringify({minutes:30})}); $("paused").style.display=""; };
-  $("resume").onclick = async () => { await fetch("/api/pause", {method:"POST", headers:{"content-type":"application/json"}, body:JSON.stringify({minutes:0})}); $("paused").style.display="none"; };
+  try {
+    applyConfig(await (await fetch("/api/config")).json());
+  } catch {}
+  await Promise.all([loadStatus(), loadEvents()]);
+
+  $("enabled").onchange = () => patch({ enabled: $("enabled").checked });
+  $("volume").oninput = () => {
+    const v = Number($("volume").value);
+    $("volumeV").textContent = Math.round(v) + "%";
+    patch({ volume: v });
+  };
+  $("rate").oninput = () => {
+    const mult = Number($("rate").value);
+    $("rateV").textContent = mult.toFixed(1) + "x";
+    patch({ rate: (mult - 1) * 10 });
+  };
+  $("verbosity").onchange = () => patch({ verbosity: $("verbosity").value });
+  $("trigger").onchange = () => patch({ trigger: $("trigger").value });
+  $("summaryMode").onchange = () =>
+    patch({ summary: { ...(cfg?.summary || {}), mode: $("summaryMode").value } });
+  $("model").oninput = () =>
+    patch({ summary: { ...(cfg?.summary || {}), model: $("model").value } });
+  $("apiKey").oninput = () =>
+    patch({ summary: { ...(cfg?.summary || {}), apiKey: $("apiKey").value } });
+
+  $("toggleKey").onclick = () => {
+    const input = $("apiKey");
+    const show = input.type === "password";
+    input.type = show ? "text" : "password";
+    $("eyeIcon").innerHTML = show
+      ? `<path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"/><path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19"/><line x1="1" y1="1" x2="23" y2="23"/>`
+      : `<path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/>`;
+  };
+
+  $("test").onclick = triggerTest;
+  $("testText").addEventListener("keydown", (e) => {
+    if (e.key === "Enter") {
+      e.preventDefault();
+      triggerTest();
+    }
+  });
+
+  $("pause30").onclick = () => setPause(30);
+  $("resume").onclick = () => setPause(0);
+  $("resumeQuick").onclick = () => setPause(0);
+
   $("installHooks").onclick = async () => {
+    const btn = $("installHooks");
+    btn.disabled = true;
     $("hookMsg").textContent = "安装中…";
     try {
-      const r = await (await fetch("/api/hooks/install", {method:"POST"})).json();
+      const r = await (await fetch("/api/hooks/install", { method: "POST" })).json();
       renderHooks(r.agents || []);
-      $("hookMsg").textContent = r.ok ? "已安装" : "失败";
-    } catch { $("hookMsg").textContent = "失败"; }
+      $("hookMsg").textContent = r.ok ? "已同步" : "失败";
+      setStatus(r.ok ? "Hooks 已安装修复" : "Hooks 安装失败", !r.ok);
+    } catch {
+      $("hookMsg").textContent = "失败";
+      setStatus("Hooks 安装失败", true);
+    } finally {
+      btn.disabled = false;
+      setTimeout(() => { $("hookMsg").textContent = ""; }, 2500);
+    }
   };
-  statusTimer = setInterval(loadStatus, 10000);
+
+  $("refreshEvents").onclick = async () => {
+    await loadEvents();
+    setStatus("已刷新记录");
+  };
+
+  setInterval(loadStatus, 10000);
   setInterval(loadEvents, 5000);
 }
+
 init();
 </script>
 </body>
