@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"regexp"
 	"runtime"
 	"strconv"
 	"strings"
@@ -346,6 +347,121 @@ func readTranscriptUser(path, distro string) string {
 	return ""
 }
 
+var (
+	agyTruncatedRE   = regexp.MustCompile(`(?i)\n?<truncated \d+ bytes>\n?`)
+	agyUserRequestRE = regexp.MustCompile(`(?s)<USER_REQUEST>\s*(.*?)\s*</USER_REQUEST>`)
+)
+
+func unwrapAgyUserRequest(s string) string {
+	if m := agyUserRequestRE.FindStringSubmatch(s); len(m) == 2 {
+		return strings.TrimSpace(m[1])
+	}
+	return strings.TrimSpace(s)
+}
+
+func hasTruncatedField(object map[string]any, field string) bool {
+	arr, ok := object["truncated_fields"].([]any)
+	if !ok {
+		return false
+	}
+	for _, item := range arr {
+		if s, ok := item.(string); ok && s == field {
+			return true
+		}
+	}
+	return false
+}
+
+func readAgyFullStepContent(transcriptPath, stepIndex string) string {
+	if stepIndex == "" || filepath.Base(transcriptPath) != "transcript.jsonl" {
+		return ""
+	}
+	fullPath := filepath.Join(filepath.Dir(transcriptPath), "transcript_full.jsonl")
+	data := readTail(fullPath, 2*1024*1024)
+	if len(data) == 0 {
+		return ""
+	}
+	lines := strings.Split(string(data), "\n")
+	for i := len(lines) - 1; i >= 0; i-- {
+		line := strings.TrimSpace(lines[i])
+		if line == "" {
+			continue
+		}
+		var object map[string]any
+		if json.Unmarshal([]byte(line), &object) != nil {
+			continue
+		}
+		if firstString(object, "step_index") == stepIndex &&
+			firstString(object, "source") == "MODEL" &&
+			firstString(object, "type") == "PLANNER_RESPONSE" {
+			return strings.TrimSpace(firstString(object, "content"))
+		}
+	}
+	return ""
+}
+
+func readAgyTranscript(path, distro string) (message, excerpt, userMessage string, start int64, stepID string) {
+	if strings.TrimSpace(path) == "" {
+		return "", "", "", 0, ""
+	}
+	readable := toReadablePath(path, distro)
+	data := readTail(readable, 2*1024*1024)
+	if len(data) == 0 {
+		return "", "", "", 0, ""
+	}
+	lines := strings.Split(string(data), "\n")
+	var excerptParts []string
+	for i := len(lines) - 1; i >= 0; i-- {
+		line := strings.TrimSpace(lines[i])
+		if line == "" {
+			continue
+		}
+		var object map[string]any
+		if json.Unmarshal([]byte(line), &object) != nil {
+			continue
+		}
+		if stepID == "" {
+			stepID = firstString(object, "step_index")
+		}
+		src := firstString(object, "source")
+		typ := firstString(object, "type")
+		if src == "USER_EXPLICIT" || typ == "USER_INPUT" {
+			if start == 0 {
+				if t := parseTimeValue(object["created_at"]); t > 0 {
+					start = t
+				}
+			}
+			if userMessage == "" && typ == "USER_INPUT" {
+				if u := unwrapAgyUserRequest(firstString(object, "content")); u != "" {
+					userMessage = truncate(u, 1000)
+				}
+			}
+			break
+		}
+		if src == "MODEL" && typ == "PLANNER_RESPONSE" {
+			content := strings.TrimSpace(firstString(object, "content"))
+			if content != "" {
+				if hasTruncatedField(object, "content") {
+					if full := readAgyFullStepContent(readable, firstString(object, "step_index")); full != "" {
+						content = full
+					}
+				}
+				content = strings.TrimSpace(agyTruncatedRE.ReplaceAllString(content, "\n"))
+				if message == "" {
+					message = content
+				}
+			}
+			continue
+		}
+		if typ != "GENERIC" && len(excerptParts) < 20 {
+			if s := strings.TrimSpace(firstString(object, "content")); s != "" {
+				excerptParts = append([]string{truncate(s, 800)}, excerptParts...)
+			}
+		}
+	}
+	return message, truncate(strings.Join(excerptParts, "\n"), 5000), userMessage, start, stepID
+}
+
 func truncate(s string, max int) string {
 	runes := []rune(s)
 	if len(runes) <= max {
@@ -379,7 +495,10 @@ func Normalize(agent string, root map[string]any, distro, cwd, eventOverride str
 	}
 	kind := classifyKind(eventName, payload)
 	sessionID := firstString(payload, "session_id", "sessionId", "session-id", "thread_id", "threadId", "thread-id", "conversation_id", "conversationId", "conversation-id")
-	turnID := firstString(payload, "turn_id", "turnId", "turn-id", "message_id", "messageId", "response_id", "responseId", "request_id", "generation_id", "executionNum")
+	turnID := firstString(payload, "turn_id", "turnId", "turn-id", "message_id", "messageId", "response_id", "responseId", "request_id", "generation_id")
+	if agent != "agy" && turnID == "" {
+		turnID = firstString(payload, "executionNum")
+	}
 	cwdValue := firstString(payload, "cwd", "workspace", "workspace_path", "working_directory", "project_path", "projectPath", "root")
 	if cwdValue == "" {
 		if paths, ok := payload["workspacePaths"].([]any); ok && len(paths) > 0 {
@@ -400,15 +519,37 @@ func Normalize(agent string, root map[string]any, distro, cwd, eventOverride str
 			}
 		}
 	}
-	message, excerpt, start := readTranscript(transcript, distro)
-	userMessage := firstString(payload, "lastUserInput", "last_user_input", "prompt", "user_message")
-	if userMessage == "" {
-		if messages, ok := payload["input-messages"].([]any); ok && len(messages) > 0 {
-			userMessage = textFromNode(messages[len(messages)-1])
+	var (
+		message     string
+		excerpt     string
+		start       int64
+		userMessage string
+	)
+	if agent == "agy" {
+		var agyUser, agyStepID string
+		message, excerpt, agyUser, start, agyStepID = readAgyTranscript(transcript, distro)
+		if turnID == "" && agyStepID != "" {
+			if execNum := firstString(payload, "executionNum"); execNum != "" {
+				turnID = "step:" + agyStepID + ":" + execNum
+			} else {
+				turnID = "step:" + agyStepID
+			}
 		}
-	}
-	if userMessage == "" {
-		userMessage = readTranscriptUser(transcript, distro)
+		userMessage = unwrapAgyUserRequest(firstString(payload, "lastUserInput", "last_user_input", "prompt", "user_message"))
+		if userMessage == "" {
+			userMessage = agyUser
+		}
+	} else {
+		message, excerpt, start = readTranscript(transcript, distro)
+		userMessage = firstString(payload, "lastUserInput", "last_user_input", "prompt", "user_message")
+		if userMessage == "" {
+			if messages, ok := payload["input-messages"].([]any); ok && len(messages) > 0 {
+				userMessage = textFromNode(messages[len(messages)-1])
+			}
+		}
+		if userMessage == "" {
+			userMessage = readTranscriptUser(transcript, distro)
+		}
 	}
 	if rawMessage != "" {
 		message = rawMessage

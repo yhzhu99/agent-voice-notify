@@ -5,7 +5,7 @@ Desktop app for local voice notifications when coding agents finish a turn. The 
 ## What it does
 
 - Runs in the tray / menu bar and keeps a settings window backed by the local web console.
-- Receives turn-end events from the app-owned Codex, Claude, Gemini, Copilot, OMP and WSL hooks.
+- Receives turn-end events from the app-owned Codex, Claude, Gemini, Antigravity, Copilot, OMP, ZCode and WSL hooks.
 - Deduplicates and coalesces events, then asks DeepSeek `deepseek-flash` for a short Chinese summary. The spoken text is Agent + result; project paths are not read aloud.
 - Speaks the result through Edge TTS, with Windows SAPI / macOS `say` as the offline fallback, to the system default audio output. Bluetooth speakers are routed by the OS; there is no XiaoAI-specific integration.
 - Plays audio through MyGo's pure-Go audio package; no `ffplay` or external player.
@@ -44,10 +44,10 @@ Autostart is registered through MyGo's login item (`HKCU\Software\Microsoft\Wind
 
 The app owns and repairs its hooks. On startup it checks all supported hooks and installs any that are missing; `avn.exe install` forces a repair.
 
-- Windows: Codex, Claude, Gemini, Copilot, OMP, ZCode
+- Windows: Codex, Claude, Gemini, Antigravity, Copilot, OMP, ZCode
 - Every WSL distro: `~/.local/bin/avn` wrapper plus Codex, Claude, Gemini, Copilot, OMP, Antigravity, Pi and OpenCode. Multiple distros are grouped separately; a single distro hides the redundant distro line.
 - ZCode desktop: a Stop hook in `~/.zcode/cli/config.json` with `--agent zcode`. The Claude hook in `~/.claude/settings.json` is shown by ZCode under 旧版; leave it for Claude and do not import it.
-- macOS: local Codex, Claude, Gemini, Copilot, OMP and ZCode hooks only; no WSL group, and the Hooks tile is labeled macOS.
+- macOS: local Codex, Claude, Gemini, Antigravity, Copilot, OMP and ZCode hooks only; no WSL group, and the Hooks tile is labeled macOS.
 
 Codex requires one `/hooks` approval after the hook file changes. There is no Magpie Hook in the loop. `avn.exe uninstall` removes the app-installed hooks.
 

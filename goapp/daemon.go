@@ -191,7 +191,11 @@ func (d *Daemon) event(w http.ResponseWriter, r *http.Request) {
 	if distro == "" {
 		distro = envelope.Distro
 	}
-	event, skip := Normalize(agent, payload, distro, envelope.Cwd, r.URL.Query().Get("event"))
+	eventName := r.URL.Query().Get("event")
+	if eventName == "" && agent == "agy" {
+		eventName = envelope.Event
+	}
+	event, skip := Normalize(agent, payload, distro, envelope.Cwd, eventName)
 	if skip != "" {
 		writeJSON(w, 202, map[string]any{"ok": true, "skipped": skip})
 		return

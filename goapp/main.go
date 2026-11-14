@@ -514,7 +514,7 @@ func main() {
 				if hook.Installed {
 					state = "已安装"
 				}
-				fmt.Printf("%-8s %s  %s\n", hook.Label, state, hook.Note)
+				fmt.Printf("%-12s %s  %s\n", hook.Label, state, hook.Note)
 			}
 			return
 		case "uninstall":
