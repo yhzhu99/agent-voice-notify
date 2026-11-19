@@ -5,7 +5,7 @@ Go/MyGo desktop app with an embedded WebView console: when a coding agent finish
 ## Run
 
 - **Windows**: build once, then double-click `goapp\avn.exe`. It is a Windows GUI-subsystem binary, so there is no console window and closing any terminal does not stop it. It lives in the tray and registers itself for login startup.
-- **macOS**: run `./scripts/build-mac.sh` to build the universal `.app` bundle and `.dmg` disk image under `goapp/dist/darwin-universal/` (`Agent Voice Notify.app` and `agent-voice-notify-0.1.0.dmg`, ad-hoc signed locally).
+- **macOS**: run `./scripts/build-mac.sh` to build the universal `.app` bundle and `.dmg` disk image under `goapp/dist/darwin-universal/` (`Agent Voice Notify.app` and `agent-voice-notify-0.1.0.dmg`, ad-hoc signed locally). Drag `Agent Voice Notify.app` into `/Applications` before launching it for the first time so installed hook commands point to `/Applications/Agent Voice Notify.app`.
 
 The window shows a sidebar-tabbed console served locally by the daemon: notification & voice controls (on/off, pause, volume, speech rate 0.5x–2.0x, preview), announcement & DeepSeek summary settings (verbosity, trigger, API key with show/hide toggle), agent Hooks status, and recent announcements. The same page is available at `http://127.0.0.1:38472/`.
 
@@ -37,18 +37,19 @@ It stops `avn.exe` (the build cannot overwrite a running exe), rebuilds, and sta
 The app owns the hooks; Magpie is not used. On startup it checks every supported hook and runs a repair install if any is missing. `goapp\avn.exe install` forces the repair and prints all statuses.
 
 - Windows: Codex, Claude, Gemini, Antigravity, Copilot, OMP, ZCode
-- Every WSL distro: `~/.local/bin/avn` wrapper plus Codex, Claude, Gemini, Copilot, OMP, Antigravity, Pi and OpenCode. With more than one distro the Hooks tile groups by distro; with one the distro line is omitted.
+- Every WSL distro: `~/.local/bin/avn` wrapper plus Codex, Claude, Gemini, Copilot, OMP, Antigravity, Pi and OpenCode. With more than one distro the Hooks tab groups by distro; with one the distro line is omitted.
+- Antigravity: a `Stop` hook under the `"agent-voice-notify"` key in `~/.gemini/config/hooks.json` (`--agent agy --event Stop`), preserving any other named hooks in that file.
 - ZCode desktop: a `Stop` hook in `~/.zcode/cli/config.json` with `--agent zcode`. ZCode may also list the Claude hook from `~/.claude/settings.json` under 旧版; that one belongs to Claude Code. Do not import it, or ZCode will run a second, Claude-labelled hook.
-- macOS: Codex, Claude, Gemini, Antigravity, Copilot, OMP and ZCode at the local home directory. There is no WSL group on macOS; the tile says `macOS`.
+- macOS: Codex, Claude, Gemini, Antigravity, Copilot, OMP and ZCode at the local home directory. There is no WSL group on macOS; the Hooks tab is labeled `macOS`.
 
 Codex invalidates hook trust after `hooks.json` changes: open Codex, run `/hooks`, approve the entries, then restart. The app is the single hook owner, so there is no second Magpie Hook to keep in sync. `goapp\avn.exe uninstall` removes the app-installed hooks.
 
-Codex desktop currently runs the legacy `notify` entry in `~/.codex/config.toml`, not the new `.codex/hooks.json` Stop hook. The installer points `notify` at `avn.exe hook --agent codex ...`; fully restart Codex desktop after changing it.
+Codex desktop currently runs the legacy `notify` entry in `~/.codex/config.toml`, not the new `.codex/hooks.json` Stop hook. The installer points `notify` at `avn.exe hook --agent codex ...` (or the `.app` executable on macOS) and automatically ignores ephemeral thread-title / session-rename helper turns; fully restart Codex desktop after changing it.
 
 ## Summary and TTS
 
 - DeepSeek `deepseek-flash` generates a ≤90-character summary. The prompt explicitly requires Simplified Chinese even when the work log is English.
-- The API key is stored locally in `%USERPROFILE%\.agent-voice-notify\config.json` and is shown in the settings window.
+- The API key is stored locally in `~/.agent-voice-notify/config.json` (`%USERPROFILE%\.agent-voice-notify\config.json` on Windows) and can be viewed or hidden in the settings window.
 - Edge TTS is primary; Windows SAPI or macOS `say` is the offline fallback. Audio plays through MyGo's pure-Go audio package.
 
 ## WSL and magpie-image
