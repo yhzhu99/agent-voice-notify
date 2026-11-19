@@ -1,7 +1,9 @@
 package main
 
 import (
+	"bytes"
 	"encoding/json"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -462,6 +464,80 @@ func readAgyTranscript(path, distro string) (message, excerpt, userMessage strin
 	return message, truncate(strings.Join(excerptParts, "\n"), 5000), userMessage, start, stepID
 }
 
+func isCodexMetadataMessage(text string) bool {
+	s := strings.TrimSpace(text)
+	if strings.HasPrefix(s, "```") && strings.HasSuffix(s, "```") {
+		if idx := strings.IndexByte(s, '\n'); idx >= 0 {
+			s = strings.TrimSpace(strings.TrimSuffix(s[idx+1:], "```"))
+		}
+	}
+	if !strings.HasPrefix(s, "{") || !strings.HasSuffix(s, "}") {
+		return false
+	}
+	var obj map[string]any
+	if json.Unmarshal([]byte(s), &obj) != nil || len(obj) == 0 || len(obj) > 4 {
+		return false
+	}
+	hasValue := false
+	for k, v := range obj {
+		switch k {
+		case "title", "description", "thread_name", "summary":
+		default:
+			return false
+		}
+		str, ok := v.(string)
+		if !ok {
+			return false
+		}
+		if strings.TrimSpace(str) != "" {
+			hasValue = true
+		}
+	}
+	return hasValue
+}
+
+func resolveCodexSession(sessionID string) (rolloutPath string, persisted bool, hasStore bool) {
+	codexDir := homePath(".codex")
+	sessionsDir := filepath.Join(codexDir, "sessions")
+	archivedDir := filepath.Join(codexDir, "archived_sessions")
+	indexPath := filepath.Join(codexDir, "session_index.jsonl")
+
+	if info, err := os.Stat(sessionsDir); err == nil && info.IsDir() {
+		hasStore = true
+		var match string
+		_ = filepath.WalkDir(sessionsDir, func(p string, d fs.DirEntry, err error) error {
+			if err != nil || d.IsDir() {
+				return nil
+			}
+			if strings.HasSuffix(d.Name(), ".jsonl") && strings.Contains(d.Name(), sessionID) {
+				match = p
+				return fs.SkipAll
+			}
+			return nil
+		})
+		if match != "" {
+			return match, true, true
+		}
+	}
+	if info, err := os.Stat(archivedDir); err == nil && info.IsDir() {
+		hasStore = true
+		if entries, err := os.ReadDir(archivedDir); err == nil {
+			for _, e := range entries {
+				if !e.IsDir() && strings.HasSuffix(e.Name(), ".jsonl") && strings.Contains(e.Name(), sessionID) {
+					return filepath.Join(archivedDir, e.Name()), true, true
+				}
+			}
+		}
+	}
+	if info, err := os.Stat(indexPath); err == nil && !info.IsDir() {
+		hasStore = true
+		if tail := readTail(indexPath, 512*1024); bytes.Contains(tail, []byte(sessionID)) {
+			return "", true, true
+		}
+	}
+	return "", false, hasStore
+}
+
 func truncate(s string, max int) string {
 	runes := []rune(s)
 	if len(runes) <= max {
@@ -519,6 +595,23 @@ func Normalize(agent string, root map[string]any, distro, cwd, eventOverride str
 			}
 		}
 	}
+	if agent == "codex" {
+		if eph, ok := firstBool(payload, "ephemeral", "is_ephemeral", "isEphemeral"); ok && eph {
+			return Event{}, "codex-ephemeral"
+		}
+		if isCodexMetadataMessage(rawMessage) {
+			return Event{}, "codex-thread-metadata"
+		}
+		if transcript == "" && sessionID != "" && distro == "" {
+			rollout, persisted, hasStore := resolveCodexSession(sessionID)
+			if hasStore && !persisted {
+				return Event{}, "codex-ephemeral"
+			}
+			if rollout != "" {
+				transcript = rollout
+			}
+		}
+	}
 	var (
 		message     string
 		excerpt     string
@@ -553,6 +646,9 @@ func Normalize(agent string, root map[string]any, distro, cwd, eventOverride str
 	}
 	if rawMessage != "" {
 		message = rawMessage
+	}
+	if agent == "codex" && isCodexMetadataMessage(message) {
+		return Event{}, "codex-thread-metadata"
 	}
 	if message != "" {
 		excerpt = ""
