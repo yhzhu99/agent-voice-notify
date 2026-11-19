@@ -251,7 +251,7 @@ func (a *appState) start() {
 	}
 	a.scale = scale
 	width := int(900 * scale)
-	height := int(800 * scale)
+	height := int(640 * scale)
 	if width > display.Bounds.Width-80 {
 		width = display.Bounds.Width - 80
 	}
@@ -262,8 +262,8 @@ func (a *appState) start() {
 		Title:     "Agent Voice Notify",
 		Width:     width,
 		Height:    height,
-		MinWidth:  int(600 * scale),
-		MinHeight: int(500 * scale),
+		MinWidth:  int(680 * scale),
+		MinHeight: int(480 * scale),
 		Hidden:    hidden,
 		Content:   ui.View(a.view),
 	})
@@ -514,7 +514,7 @@ func main() {
 				if hook.Installed {
 					state = "已安装"
 				}
-				fmt.Printf("%-8s %s  %s\n", hook.Label, state, hook.Note)
+				fmt.Printf("%-12s %s  %s\n", hook.Label, state, hook.Note)
 			}
 			return
 		case "uninstall":

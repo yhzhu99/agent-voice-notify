@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"os"
 	"runtime"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -72,6 +73,10 @@ func (d *Daemon) handle(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
 		w.Header().Set("Cache-Control", "no-store")
 		_, _ = w.Write(webIndex)
+	case r.Method == http.MethodGet && r.URL.Path == "/icon.png":
+		w.Header().Set("Content-Type", "image/png")
+		w.Header().Set("Cache-Control", "public, max-age=3600")
+		_, _ = w.Write(iconPNG)
 	case r.Method == http.MethodPost && r.URL.Path == "/api/hooks/install":
 		writeJSON(w, 200, map[string]any{"ok": true, "agents": InstallHooks()})
 	case r.Method == http.MethodPost && r.URL.Path == "/api/hooks/uninstall":
@@ -86,7 +91,11 @@ func (d *Daemon) handle(w http.ResponseWriter, r *http.Request) {
 	case (r.Method == http.MethodPatch || r.Method == http.MethodPost) && r.URL.Path == "/api/config":
 		d.patchConfig(w, r)
 	case r.Method == http.MethodGet && r.URL.Path == "/api/events":
-		writeJSON(w, 200, d.store.Recent(100))
+		limit := 100
+		if v, err := strconv.Atoi(r.URL.Query().Get("limit")); err == nil && v > 0 && v <= 200 {
+			limit = v
+		}
+		writeJSON(w, 200, d.store.Recent(limit))
 	case r.Method == http.MethodPost && r.URL.Path == "/api/event":
 		d.event(w, r)
 	case r.Method == http.MethodPost && r.URL.Path == "/api/notify":

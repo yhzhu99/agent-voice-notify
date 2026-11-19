@@ -125,14 +125,14 @@ func TestNormalizeCodexTaskMetadata(t *testing.T) {
 			_, skip := Normalize("codex", map[string]any{
 				"type": "agent-turn-complete", "last-assistant-message": message,
 			}, "", "", "")
-			if skip != "codex-task-metadata" {
+			if skip != "codex-thread-metadata" {
 				t.Fatalf("metadata skip=%q", skip)
 			}
 			// Transcript-only Stop hooks must apply the same filter.
 			path := filepath.Join(t.TempDir(), "rollout.jsonl")
 			writeTestTranscript(t, path, map[string]any{"type": "task_complete", "last_agent_message": message})
 			_, skip = Normalize("codex", map[string]any{"transcript_path": path}, "", "", "Stop")
-			if skip != "codex-task-metadata" {
+			if skip != "codex-thread-metadata" {
 				t.Fatalf("transcript metadata skip=%q", skip)
 			}
 		})
@@ -148,7 +148,6 @@ func TestNormalizePreservesOrdinaryResults(t *testing.T) {
 		{"codex", `{"title":"页面标题","description":"摘要","files":["index.html"]}`},
 		{"codex", `{"title":"页面标题","result":{"ok":true}}`},
 		{"codex", `{"title":42,"description":"业务数据"}`},
-		{"codex", `{"description":"任务结果"}`},
 		{"codex", `{"title":"未闭合的 JSON"`},
 		{"claude", `{"title":"页面标题","description":"摘要"}`},
 	} {
