@@ -246,10 +246,7 @@ func installWSL() {
 			_ = os.WriteFile(wslPath(distro, home, ".config/opencode/plugins/agent-voice-notify.js"), []byte(opencodeWSLExtension()), 0o644)
 		}
 		if has(".gemini/config") {
-			data := map[string]any{"agent-voice-notify": map[string]any{"Stop": []any{map[string]any{
-				"type": "command", "command": wslHookCommand(wrapper, "agy") + " --event Stop", "timeout": 10,
-			}}}}
-			_ = writeJSONMap(wslPath(distro, home, ".gemini/config/hooks.json"), data)
+			_ = installAgyHook(wslPath(distro, home, ".gemini/config/hooks.json"), wslHookCommand(wrapper, "agy")+" --event Stop")
 		}
 	}
 }
@@ -696,11 +693,38 @@ func setCodexNotify() {
 	_ = os.WriteFile(file, next, 0o644)
 }
 
+func agyHooksPath() string {
+	return homePath(".gemini", "config", "hooks.json")
+}
+
+func installAgyHook(path, command string) error {
+	data := readJSONMap(path)
+	entry := map[string]any{
+		"Stop": []any{
+			map[string]any{
+				"type":    "command",
+				"command": command,
+				"timeout": 10,
+			},
+		},
+	}
+	if existing, ok := data[hookMarker]; ok {
+		oldJSON, _ := json.Marshal(existing)
+		newJSON, _ := json.Marshal(entry)
+		if bytes.Equal(oldJSON, newJSON) {
+			return nil
+		}
+	}
+	data[hookMarker] = entry
+	return writeJSONMap(path, data)
+}
+
 func InstallHooks() []HookStatus {
 	_ = installJSONHook(homePath(".codex", "hooks.json"), "Stop", "codex", 10, "")
 	setCodexNotify()
 	_ = installJSONHook(homePath(".claude", "settings.json"), "Stop", "claude", 10, "")
 	_ = installJSONHook(homePath(".gemini", "settings.json"), "AfterAgent", "gemini", 5000, hookMarker)
+	_ = installAgyHook(agyHooksPath(), hookCommand("agy")+" --event Stop")
 	command := hookCommand("copilot")
 	handler := map[string]any{"type": "command", "command": command, "timeoutSec": 5}
 	if runtime.GOOS == "windows" {
@@ -735,6 +759,10 @@ func HookStatuses() []HookStatus {
 	gemini := HookStatus{Agent: "gemini", Label: "Gemini", File: homePath(".gemini", "settings.json")}
 	gemini.Installed = hookInstalled(gemini.File)
 	statuses = append(statuses, gemini)
+
+	agy := HookStatus{Agent: "agy", Label: "Antigravity", File: agyHooksPath()}
+	agy.Installed = hookInstalled(agy.File)
+	statuses = append(statuses, agy)
 
 	copilot := HookStatus{Agent: "copilot", Label: "Copilot", File: homePath(".copilot", "hooks", "agent-voice-notify.json")}
 	copilot.Installed = hookInstalled(copilot.File)

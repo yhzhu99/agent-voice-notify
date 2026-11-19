@@ -5,7 +5,7 @@ Go/MyGo desktop app with an embedded WebView console: when a coding agent finish
 ## Run
 
 - **Windows**: build once, then double-click `goapp\avn.exe`. It is a Windows GUI-subsystem binary, so there is no console window and closing any terminal does not stop it. It lives in the tray and registers itself for login startup.
-- **macOS**: unsigned builds are in `goapp\dist\Agent-Voice-Notify-macos-*-unsigned.tar.gz`. They are not signed or notarized; allow them in System Settings or right-click → Open.
+- **macOS**: run `./scripts/build-mac.sh` to build the universal `.app` bundle and `.dmg` disk image under `goapp/dist/darwin-universal/` (`Agent Voice Notify.app` and `agent-voice-notify-0.1.0.dmg`, ad-hoc signed locally).
 
 The window shows a sidebar-tabbed console served locally by the daemon: notification & voice controls (on/off, pause, volume, speech rate 0.5x–2.0x, preview), announcement & DeepSeek summary settings (verbosity, trigger, API key with show/hide toggle), agent Hooks status, and recent announcements. The same page is available at `http://127.0.0.1:38472/`.
 
@@ -16,6 +16,10 @@ Requires Go 1.27.3+.
 ```powershell
 .\scripts\build-go.ps1          # Windows GUI binary
 .\scripts\build-go.ps1 -Mac     # also cross-compile macOS arm64/amd64
+```
+
+```bash
+./scripts/build-mac.sh          # macOS universal .app + .dmg (or pass darwin/arm64)
 ```
 
 Details: [`goapp/README.md`](goapp/README.md).
@@ -32,10 +36,10 @@ It stops `avn.exe` (the build cannot overwrite a running exe), rebuilds, and sta
 
 The app owns the hooks; Magpie is not used. On startup it checks every supported hook and runs a repair install if any is missing. `goapp\avn.exe install` forces the repair and prints all statuses.
 
-- Windows: Codex, Claude, Gemini, Copilot, OMP, ZCode
+- Windows: Codex, Claude, Gemini, Antigravity, Copilot, OMP, ZCode
 - Every WSL distro: `~/.local/bin/avn` wrapper plus Codex, Claude, Gemini, Copilot, OMP, Antigravity, Pi and OpenCode. With more than one distro the Hooks tile groups by distro; with one the distro line is omitted.
 - ZCode desktop: a `Stop` hook in `~/.zcode/cli/config.json` with `--agent zcode`. ZCode may also list the Claude hook from `~/.claude/settings.json` under 旧版; that one belongs to Claude Code. Do not import it, or ZCode will run a second, Claude-labelled hook.
-- macOS: Codex, Claude, Gemini, Copilot, OMP and ZCode at the local home directory. There is no WSL group on macOS; the tile says `macOS`.
+- macOS: Codex, Claude, Gemini, Antigravity, Copilot, OMP and ZCode at the local home directory. There is no WSL group on macOS; the tile says `macOS`.
 
 Codex invalidates hook trust after `hooks.json` changes: open Codex, run `/hooks`, approve the entries, then restart. The app is the single hook owner, so there is no second Magpie Hook to keep in sync. `goapp\avn.exe uninstall` removes the app-installed hooks.
 
