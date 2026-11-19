@@ -1,6 +1,6 @@
 # Agent Voice Notify — Go / MyGo
 
-Desktop app for local voice notifications when coding agents finish a turn. The settings window is a WebView showing a compact local Metro console; one Go binary per platform, no Node runtime, no terminal window, no cgo.
+Desktop app for local voice notifications when coding agents finish a turn. The settings window is a WebView showing a sidebar-tabbed local console; one Go binary per platform, no Node runtime, no terminal window, no cgo.
 
 ## What it does
 
@@ -47,7 +47,7 @@ The app owns and repairs its hooks. On startup it checks all supported hooks and
 - Windows: Codex, Claude, Gemini, Antigravity, Copilot, OMP, ZCode
 - Every WSL distro: `~/.local/bin/avn` wrapper plus Codex, Claude, Gemini, Copilot, OMP, Antigravity, Pi and OpenCode. Multiple distros are grouped separately; a single distro hides the redundant distro line.
 - ZCode desktop: a Stop hook in `~/.zcode/cli/config.json` with `--agent zcode`. The Claude hook in `~/.claude/settings.json` is shown by ZCode under 旧版; leave it for Claude and do not import it.
-- macOS: local Codex, Claude, Gemini, Antigravity, Copilot, OMP and ZCode hooks only; no WSL group, and the Hooks tile is labeled macOS.
+- `macOS`: local Codex, Claude, Gemini, Antigravity, Copilot, OMP and ZCode hooks only; no WSL group, and the Hooks tab is labeled macOS.
 
 Codex requires one `/hooks` approval after the hook file changes. There is no Magpie Hook in the loop. `avn.exe uninstall` removes the app-installed hooks.
 
@@ -71,7 +71,7 @@ From Windows, raw cross-compiled binaries can still be produced with `.\scripts\
 ## Layout
 
 - `main.go` — MyGo app, WebView, tray, hook CLI
-- `web/index.html` — embedded Metro console
+- `web/index.html` — embedded sidebar-tabbed console
 - `daemon.go` — HTTP API
 - `normalize.go` — hook payload normalisation and transcript reading
 - `announcer.go` / `policy.go` — dedupe, coalesce, wording
