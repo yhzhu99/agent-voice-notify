@@ -38,7 +38,7 @@ Or run `..\scripts\build-go.ps1` / `..\scripts\build-go.ps1 -Mac`.
 
 Double-click `avn.exe`. It starts the daemon in-process, opens the WebView console, and stays in the tray. Closing the window hides it; quitting the terminal that launched it has no effect because the app is a GUI-subsystem binary. The console is also at `http://127.0.0.1:38472/`.
 
-Autostart is registered through MyGo's login item (`HKCU\Software\Microsoft\Windows\CurrentVersion\Run` on Windows). The tray menu can turn it off.
+Autostart is registered through MyGo's login item (`HKCU\Software\Microsoft\Windows\CurrentVersion\Run` on Windows, `SMAppService` login item on macOS when run from `.app`). The tray menu can turn it off.
 
 ## Hooks
 
@@ -46,12 +46,13 @@ The app owns and repairs its hooks. On startup it checks all supported hooks and
 
 - Windows: Codex, Claude, Gemini, Antigravity, Copilot, OMP, ZCode
 - Every WSL distro: `~/.local/bin/avn` wrapper plus Codex, Claude, Gemini, Copilot, OMP, Antigravity, Pi and OpenCode. Multiple distros are grouped separately; a single distro hides the redundant distro line.
+- Antigravity: a `Stop` hook under the `"agent-voice-notify"` key in `~/.gemini/config/hooks.json` with `--agent agy --event Stop`, preserving other named hooks.
 - ZCode desktop: a Stop hook in `~/.zcode/cli/config.json` with `--agent zcode`. The Claude hook in `~/.claude/settings.json` is shown by ZCode under 旧版; leave it for Claude and do not import it.
 - `macOS`: local Codex, Claude, Gemini, Antigravity, Copilot, OMP and ZCode hooks only; no WSL group, and the Hooks tab is labeled macOS.
 
 Codex requires one `/hooks` approval after the hook file changes. There is no Magpie Hook in the loop. `avn.exe uninstall` removes the app-installed hooks.
 
-Codex desktop uses the legacy `notify` array in `~/.codex/config.toml`; the installer replaces it with `avn.exe hook --agent codex ...` and accepts the notify payload as JSON on stdin or as a positional argument. Restart Codex desktop after changing it.
+Codex desktop uses the legacy `notify` array in `~/.codex/config.toml`; the installer points it at `avn hook --agent codex ...`, accepts the notify payload as JSON on stdin or as a positional argument, and ignores ephemeral thread-title / session-rename helper turns. Restart Codex desktop after changing it.
 
 ## macOS
 
@@ -66,11 +67,14 @@ Output is written to `goapp/dist/darwin-universal/`:
 - `Agent Voice Notify.app` (ad-hoc signed locally with `AppIcon.icns` and `Info.plist`)
 - `agent-voice-notify-0.1.0.dmg` (drag-to-Applications disk image)
 
+Drag `Agent Voice Notify.app` into `/Applications` before opening it for the first time so installed hook commands point to `/Applications/Agent Voice Notify.app`.
+
 From Windows, raw cross-compiled binaries can still be produced with `.\scripts\build-go.ps1 -Mac`.
 
 ## Layout
 
 - `main.go` — MyGo app, WebView, tray, hook CLI
+- `mygo.json` — MyGo bundle metadata and macOS `.app` / `.dmg` config
 - `web/index.html` — embedded sidebar-tabbed console
 - `daemon.go` — HTTP API
 - `normalize.go` — hook payload normalisation and transcript reading
