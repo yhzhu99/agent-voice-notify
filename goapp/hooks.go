@@ -8,7 +8,6 @@ import (
 	"os/exec"
 	"path"
 	"path/filepath"
-	"regexp"
 	"runtime"
 	"strings"
 	"sync"
@@ -657,20 +656,205 @@ func removeZCodeHook() {
 	_ = writeJSONMap(file, data)
 }
 
-func codexNotifyLine() string {
-	quote := func(value string) string {
-		value = strings.ReplaceAll(value, `\`, `\\`)
-		value = strings.ReplaceAll(value, `"`, `\"`)
-		return `"` + value + `"`
-	}
-	values := []string{
+func codexNotifyCommand() []string {
+	return []string{
 		executablePath(), "hook", "--agent", "codex", "--url", "http://127.0.0.1:38472", "--marker", hookMarker,
 	}
+}
+
+func formatTOMLStringArray(values []string) string {
 	quoted := make([]string, len(values))
 	for i, value := range values {
-		quoted[i] = quote(value)
+		value = strings.ReplaceAll(value, `\`, `\\`)
+		value = strings.ReplaceAll(value, `"`, `\"`)
+		quoted[i] = `"` + value + `"`
 	}
 	return "notify = [ " + strings.Join(quoted, ", ") + " ]"
+}
+
+type textSpan struct {
+	start int
+	end   int
+}
+
+// findTopLevelNotifySpans finds every top-level `notify = [...]` assignment (single- or multi-line)
+// before the first TOML [table] header, respecting quoted strings so embedded `]` never truncates a match.
+func findTopLevelNotifySpans(text string) []textSpan {
+	var spans []textSpan
+	i := 0
+	n := len(text)
+	for i < n {
+		lineStart := i
+		for i < n && (text[i] == ' ' || text[i] == '\t') {
+			i++
+		}
+		if i < n && text[i] == '[' {
+			break // entered first [table] section
+		}
+		if strings.HasPrefix(text[i:], "notify") {
+			j := i + len("notify")
+			for j < n && (text[j] == ' ' || text[j] == '\t') {
+				j++
+			}
+			if j < n && text[j] == '=' {
+				j++
+				for j < n && (text[j] == ' ' || text[j] == '\t') {
+					j++
+				}
+				if j < n && text[j] == '[' {
+					depth := 0
+					inDouble := false
+					inSingle := false
+					escaped := false
+					k := j
+					for k < n {
+						ch := text[k]
+						if inDouble {
+							if escaped {
+								escaped = false
+							} else if ch == '\\' {
+								escaped = true
+							} else if ch == '"' {
+								inDouble = false
+							}
+						} else if inSingle {
+							if ch == '\'' {
+								inSingle = false
+							}
+						} else {
+							switch ch {
+							case '"':
+								inDouble = true
+							case '\'':
+								inSingle = true
+							case '[':
+								depth++
+							case ']':
+								depth--
+								if depth == 0 {
+									k++
+									for k < n && (text[k] == ' ' || text[k] == '\t' || text[k] == '\r') {
+										k++
+									}
+									if k < n && text[k] == '\n' {
+										k++
+									}
+									spans = append(spans, textSpan{start: lineStart, end: k})
+									i = k
+									goto nextLine
+								}
+							}
+						}
+						k++
+					}
+				}
+			}
+		}
+		for i < n && text[i] != '\n' {
+			i++
+		}
+		if i < n {
+			i++
+		}
+	nextLine:
+	}
+	return spans
+}
+
+func parseTOMLStringArray(raw string) []string {
+	idx := strings.IndexByte(raw, '[')
+	if idx < 0 {
+		return nil
+	}
+	s := raw[idx+1:]
+	var out []string
+	for i := 0; i < len(s); i++ {
+		switch s[i] {
+		case '"':
+			var b strings.Builder
+			i++
+			for i < len(s) {
+				if s[i] == '\\' && i+1 < len(s) {
+					i++
+					switch s[i] {
+					case '"', '\\':
+						b.WriteByte(s[i])
+					case 'n':
+						b.WriteByte('\n')
+					case 't':
+						b.WriteByte('\t')
+					case 'r':
+						b.WriteByte('\r')
+					default:
+						b.WriteByte('\\')
+						b.WriteByte(s[i])
+					}
+				} else if s[i] == '"' {
+					break
+				} else {
+					b.WriteByte(s[i])
+				}
+				i++
+			}
+			out = append(out, b.String())
+		case '\'':
+			start := i + 1
+			i++
+			for i < len(s) && s[i] != '\'' {
+				i++
+			}
+			out = append(out, s[start:i])
+		case ']':
+			return out
+		}
+	}
+	return out
+}
+
+func isComputerUseNotify(elems []string) bool {
+	if len(elems) == 0 {
+		return false
+	}
+	lower := strings.ToLower(elems[0])
+	return strings.Contains(lower, "skycomputeruseclient") || strings.Contains(lower, "codex-computer-use")
+}
+
+func upsertCodexNotify(data []byte, cmd []string) []byte {
+	text := string(data)
+	spans := findTopLevelNotifySpans(text)
+	desired := cmd
+	for _, sp := range spans {
+		elems := parseTOMLStringArray(text[sp.start:sp.end])
+		if isComputerUseNotify(elems) {
+			// Preserve Codex Computer Use wrapper and chain agent-voice-notify via --previous-notify.
+			var base []string
+			for i := 0; i < len(elems); i++ {
+				if elems[i] == "--previous-notify" {
+					i++ // skip old chained payload
+					continue
+				}
+				base = append(base, elems[i])
+			}
+			prevJSON, _ := json.Marshal(cmd)
+			desired = append(base, "--previous-notify", string(prevJSON))
+			break
+		}
+	}
+	line := formatTOMLStringArray(desired) + "\n"
+	if len(spans) == 0 {
+		return append([]byte(line), data...)
+	}
+	var out strings.Builder
+	cursor := 0
+	for idx, sp := range spans {
+		out.WriteString(text[cursor:sp.start])
+		if idx == 0 {
+			out.WriteString(line)
+		}
+		cursor = sp.end
+	}
+	out.WriteString(text[cursor:])
+	return []byte(out.String())
 }
 
 func setCodexNotify() {
@@ -679,14 +863,7 @@ func setCodexNotify() {
 	if err != nil {
 		return
 	}
-	line := codexNotifyLine()
-	re := regexp.MustCompile(`(?m)^notify\s*=\s*\[[^\n]*\]\s*$`)
-	var next []byte
-	if re.Match(data) {
-		next = re.ReplaceAll(data, []byte(line))
-	} else {
-		next = append([]byte(line+"\n"), data...)
-	}
+	next := upsertCodexNotify(data, codexNotifyCommand())
 	if bytes.Equal(next, data) {
 		return
 	}

@@ -1,8 +1,10 @@
 package main
 
 import (
+	"encoding/json"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 )
@@ -94,5 +96,63 @@ func TestNormalizeCodexSkipsEphemeralHelperSessionsAndKeepsPersistedSessions(t *
 		}, "", home, ""); skip != "" {
 			t.Fatalf("expected session %s to be accepted, got skip=%q", sid, skip)
 		}
+	}
+}
+
+func TestUpsertCodexNotifyPreservesMultilineComputerUseAndAvoidsDuplicates(t *testing.T) {
+	cmd := []string{"/Applications/Agent Voice Notify.app/Contents/MacOS/Agent Voice Notify", "hook", "--agent", "codex", "--url", "http://127.0.0.1:38472", "--marker", "agent-voice-notify"}
+	prevJSONBytes, _ := json.Marshal(cmd)
+	prevJSON := string(prevJSONBytes)
+
+	input := `model = "deepseek/deepseek-v4-flash"
+notify = [
+    "/Users/yhzhu/.codex/computer-use/Codex Computer Use.app/Contents/SharedSupport/SkyComputerUseClient.app/Contents/MacOS/SkyComputerUseClient",
+    "turn-ended",
+]
+model_provider = "magpie"
+
+[desktop]
+notify = ["keep-nested"]
+`
+	first := upsertCodexNotify([]byte(input), cmd)
+	text := string(first)
+	if strings.Count(text, "notify = ") != 2 {
+		t.Fatalf("expected 1 top-level notify plus 1 nested notify; got:\n%s", text)
+	}
+	if !strings.Contains(text, "SkyComputerUseClient") || !strings.Contains(text, "--previous-notify") {
+		t.Fatalf("expected Computer Use wrapper with --previous-notify, got:\n%s", text)
+	}
+	spans := findTopLevelNotifySpans(text)
+	if len(spans) != 1 {
+		t.Fatalf("expected 1 top-level notify span, got %d in:\n%s", len(spans), text)
+	}
+	elems := parseTOMLStringArray(text[spans[0].start:spans[0].end])
+	if len(elems) != 4 || elems[2] != "--previous-notify" || elems[3] != prevJSON {
+		t.Fatalf("unexpected notify elements: %#v", elems)
+	}
+	if !strings.Contains(text, "[desktop]\nnotify = [\"keep-nested\"]") {
+		t.Fatalf("nested table notify must remain untouched:\n%s", text)
+	}
+
+	// Idempotent on second run even with embedded brackets in --previous-notify JSON.
+	second := upsertCodexNotify(first, cmd)
+	if string(second) != text {
+		t.Fatalf("expected idempotent update:\nfirst:\n%s\nsecond:\n%s", text, string(second))
+	}
+
+	// Collapses previously duplicated top-level notify keys back to one valid key.
+	duplicated := `notify = [ "/Applications/Agent Voice Notify.app/Contents/MacOS/Agent Voice Notify", "hook" ]
+model = "deepseek/deepseek-v4-flash"
+notify = [
+    "/Users/yhzhu/.codex/computer-use/Codex Computer Use.app/Contents/SharedSupport/SkyComputerUseClient.app/Contents/MacOS/SkyComputerUseClient",
+    "turn-ended",
+]
+`
+	repaired := string(upsertCodexNotify([]byte(duplicated), cmd))
+	if len(findTopLevelNotifySpans(repaired)) != 1 {
+		t.Fatalf("expected duplicate notify keys collapsed to 1, got:\n%s", repaired)
+	}
+	if !strings.Contains(repaired, "SkyComputerUseClient") || !strings.Contains(repaired, "--previous-notify") {
+		t.Fatalf("expected Computer Use preserved when collapsing duplicates, got:\n%s", repaired)
 	}
 }
