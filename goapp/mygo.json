@@ -6,6 +6,7 @@
   "icon": "resources/icon.png",
   "macos": {
     "infoPlist": {
+      "LSUIElement": true,
       "NSAppTransportSecurity": {
         "NSAllowsLocalNetworking": true
       }
