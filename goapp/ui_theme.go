@@ -150,12 +150,12 @@ var (
 	trayMutedIcon  []byte
 )
 
-// trayTemplateIcon returns a crisp 32x32 Retina monochrome PNG suitable for macOS
-// template rendering (automatically adapts to light and dark menu bars).
+// trayTemplateIcon returns a crisp 32x32 Retina monochrome PNG depicting an
+// Agent Spark + Voice Waveform emblem for macOS template rendering.
 func trayTemplateIcon(muted bool) []byte {
 	trayIconOnce.Do(func() {
-		trayActiveIcon = renderSpeakerTrayPNG(false)
-		trayMutedIcon = renderSpeakerTrayPNG(true)
+		trayActiveIcon = renderAgentVoiceTrayPNG(false)
+		trayMutedIcon = renderAgentVoiceTrayPNG(true)
 	})
 	if muted {
 		return trayMutedIcon
@@ -163,101 +163,69 @@ func trayTemplateIcon(muted bool) []byte {
 	return trayActiveIcon
 }
 
-// renderSpeakerTrayPNG renders an anti-aliased 32x32 speaker glyph using 4x4 supersampling.
-func renderSpeakerTrayPNG(muted bool) []byte {
+func inSparkShape(x, y, radius, p float64) bool {
+	ax := math.Abs(x) / radius
+	ay := math.Abs(y) / radius
+	if ax > 1 || ay > 1 {
+		return false
+	}
+	return math.Pow(ax, p)+math.Pow(ay, p) <= 1.0
+}
+
+func inCapsuleShape(px, py, x1, y1, x2, y2, radius float64) bool {
+	vx, vy := x2-x1, y2-y1
+	wx, wy := px-x1, py-y1
+	len2 := vx*vx + vy*vy
+	t := 0.0
+	if len2 > 0 {
+		t = math.Max(0, math.Min(1, (wx*vx+wy*vy)/len2))
+	}
+	dx := px - (x1 + t*vx)
+	dy := py - (y1 + t*vy)
+	return dx*dx+dy*dy <= radius*radius
+}
+
+// renderAgentVoiceTrayPNG renders an anti-aliased 32x32 "Agent Spark + Voice Waveform"
+// monochrome template glyph using 4x4 supersampling so it reads cleanly at 16pt Retina.
+func renderAgentVoiceTrayPNG(muted bool) []byte {
 	const outSize = 32
 	const scale = 4
 	const sz = outSize * scale // 128x128
 
 	hi := make([]float64, sz*sz)
-	plot := func(x, y int, a float64) {
-		if x >= 0 && x < sz && y >= 0 && y < sz && a > hi[y*sz+x] {
-			hi[y*sz+x] = a
-		}
-	}
-
-	// Speaker body polygon: left box [22..44, 48..80] + horn trapezoid [44..68, 48..80 -> 26..102]
 	for y := 0; y < sz; y++ {
+		v := (float64(y)+0.5)/float64(sz) - 0.5
 		for x := 0; x < sz; x++ {
-			fx, fy := float64(x)+0.5, float64(y)+0.5
-			inBox := fx >= 20 && fx <= 44 && fy >= 48 && fy <= 80
-			// Round outer left corners of speaker body slightly.
-			if inBox {
-				if fx < 26 && fy < 54 && math.Hypot(fx-26, fy-54) > 6 {
-					inBox = false
-				}
-				if fx < 26 && fy > 74 && math.Hypot(fx-26, fy-74) > 6 {
-					inBox = false
-				}
-			}
-			inHorn := false
-			if fx >= 42 && fx <= 68 {
-				t := (fx - 42) / (68 - 42)
-				top := 48 - t*(48-26)
-				bot := 80 + t*(102-80)
-				if fy >= top && fy <= bot {
-					inHorn = true
-				}
-			}
-			if inBox || inHorn {
-				plot(x, y, 1)
-			}
-		}
-	}
+			u := (float64(x)+0.5)/float64(sz) - 0.5
+			on := false
 
-	drawArc := func(cx, cy, radius, halfThick, maxAngle float64) {
-		for y := 0; y < sz; y++ {
-			for x := 0; x < sz; x++ {
-				dx := float64(x) + 0.5 - cx
-				dy := float64(y) + 0.5 - cy
-				if dx < 0 {
-					continue
+			// Left: crisp 4-point AI Agent Spark centered at (-0.19, 0)
+			if inSparkShape(u+0.19, v, 0.235, 0.62) {
+				on = true
+			}
+
+			// Right: 3 rhythmic rounded-pill voice waveform bars
+			const barR = 0.042
+			if inCapsuleShape(u, v, 0.135, -0.135, 0.135, 0.135, barR) ||
+				inCapsuleShape(u, v, 0.265, -0.245, 0.265, 0.245, barR) ||
+				inCapsuleShape(u, v, 0.395, -0.105, 0.395, 0.105, barR) {
+				on = true
+			}
+
+			if muted {
+				// Clean knockout diagonal slash across the emblem when paused or muted.
+				if inCapsuleShape(u, v, -0.34, 0.34, 0.40, -0.34, 0.072) {
+					on = false
 				}
-				ang := math.Abs(math.Atan2(dy, dx))
-				if ang > maxAngle {
-					// Rounded arc caps
-					capX := cx + radius*math.Cos(maxAngle)
-					capY := cy + radius*math.Sin(maxAngle)
-					if dy < 0 {
-						capY = cy - radius*math.Sin(maxAngle)
-					}
-					if math.Hypot(float64(x)+0.5-capX, float64(y)+0.5-capY) <= halfThick {
-						plot(x, y, 1)
-					}
-					continue
-				}
-				if math.Abs(math.Hypot(dx, dy)-radius) <= halfThick {
-					plot(x, y, 1)
+				if inCapsuleShape(u, v, -0.34, 0.34, 0.40, -0.34, 0.036) {
+					on = true
 				}
 			}
-		}
-	}
 
-	drawLine := func(x1, y1, x2, y2, halfThick float64) {
-		vx, vy := x2-x1, y2-y1
-		len2 := vx*vx + vy*vy
-		if len2 == 0 {
-			return
-		}
-		for y := 0; y < sz; y++ {
-			for x := 0; x < sz; x++ {
-				px, py := float64(x)+0.5-x1, float64(y)+0.5-y1
-				t := math.Max(0, math.Min(1, (px*vx+py*vy)/len2))
-				d := math.Hypot(px-t*vx, py-t*vy)
-				if d <= halfThick {
-					plot(x, y, 1)
-				}
+			if on {
+				hi[y*sz+x] = 1
 			}
 		}
-	}
-
-	if !muted {
-		drawArc(64, 64, 22, 4.6, 0.78)
-		drawArc(64, 64, 40, 4.6, 0.82)
-	} else {
-		// Clean crisp X next to speaker cone when muted/paused.
-		drawLine(82, 48, 110, 80, 4.6)
-		drawLine(110, 48, 82, 80, 4.6)
 	}
 
 	img := image.NewNRGBA(image.Rect(0, 0, outSize, outSize))
