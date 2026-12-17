@@ -591,7 +591,7 @@ input[type="range"] {
   color: #92400e;
 }
 
-/* Hooks & Agent Badges */
+/* Hooks & Agent Badges — unified sibling harmony */
 .agent-badge {
   width: 32px;
   height: 32px;
@@ -601,20 +601,38 @@ input[type="range"] {
   align-items: center;
   justify-content: center;
   font-size: 12px;
-  font-weight: 700;
-  letter-spacing: -0.3px;
-  border: 1px solid rgba(15, 23, 42, 0.06);
+  font-weight: 600;
+  letter-spacing: -0.2px;
+  background: #f1f4f9;
+  color: #334155;
+  border: 1px solid #e2e7f0;
 }
-.agent-badge.codex { background: #eef2ff; color: #4338ca; }
-.agent-badge.claude { background: #fff7ed; color: #c2410c; }
-.agent-badge.gemini { background: #eff6ff; color: #1d4ed8; }
-.agent-badge.copilot { background: #f4f4f5; color: #18181b; }
-.agent-badge.omp { background: #ecfdf5; color: #047857; }
-.agent-badge.zcode { background: #f5f3ff; color: #6d28d9; }
-.agent-badge.agy { background: #f0f9ff; color: #0369a1; }
-.agent-badge.opencode { background: #fdf4ff; color: #a21caf; }
-.agent-badge.pi { background: #fefce8; color: #a16207; }
-.agent-badge.default { background: #f3f4f6; color: #4b5563; }
+
+.pulse-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--ok);
+  box-shadow: 0 0 0 0 rgba(22, 163, 74, 0.45);
+  animation: pulse-ring 1.8s ease-in-out infinite;
+  flex: 0 0 8px;
+}
+@keyframes pulse-ring {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(22, 163, 74, 0.35); }
+  50% { box-shadow: 0 0 0 5px rgba(22, 163, 74, 0); }
+}
+
+.event-text-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 4px;
+}
+.event-text-row .event-text {
+  margin-top: 0;
+  flex: 1;
+  min-width: 0;
+}
 
 .hook-state {
   display: inline-flex;
@@ -989,9 +1007,17 @@ input[type="range"] {
         </div>
       </section>
 
-      <!-- Tab 4: Recent Announcements -->
+      <!-- Tab 4: Live Activity & Recent Announcements -->
       <section class="pane" data-pane="recent">
-        <p class="pane-desc">查看最近触发并送入语音队列的播报历史记录。</p>
+        <p class="pane-desc">实时查看运行中的编码 Agent，以及最近完成的播报摘要与重播入口。</p>
+
+        <div class="section-head">
+          <span class="section-title">运行中的 Agent</span>
+          <div class="section-actions">
+            <span id="runningCount" class="tag">空闲</span>
+          </div>
+        </div>
+        <div id="runningList" class="card"></div>
 
         <div class="section-head">
           <span id="recentSummary" class="section-title">播报记录</span>
@@ -1321,6 +1347,61 @@ function eventStateTag(e) {
   return `<span class="tag ok">完成</span>`;
 }
 
+function formatElapsed(startedMs) {
+  const sec = Math.max(0, Math.floor((Date.now() - (startedMs || Date.now())) / 1000));
+  const m = Math.floor(sec / 60);
+  const s = sec % 60;
+  return `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
+}
+
+function formatRelative(ms) {
+  if (!ms) return "";
+  const diff = Math.max(0, Date.now() - ms);
+  if (diff < 45000) return "刚刚";
+  if (diff < 3600000) return `${Math.floor(diff / 60000)} 分钟前`;
+  if (diff < 86400000) return `${Math.floor(diff / 3600000)} 小时前`;
+  return formatClock(ms);
+}
+
+function renderRunning(items) {
+  const list = Array.isArray(items) ? items : [];
+  const badge = $("runningCount");
+  badge.textContent = list.length ? `${list.length} 个运行中` : "空闲";
+  badge.className = "tag " + (list.length ? "ok" : "");
+  const container = $("runningList");
+  if (!list.length) {
+    container.innerHTML = `<div class="card-row"><span class="state-dot off"></span><div class="row-main"><div class="row-sub" style="margin:0">当前没有正在执行的编码 Agent</div></div></div>`;
+    return;
+  }
+  container.innerHTML = list.map((item) => {
+    const [, code] = agentBadgeInfo(item.agent, item.label);
+    const proj = item.project && item.project !== "unknown" ? item.project : "工作区任务";
+    const src = item.source === "probe" ? "实时探测" : "生命周期 Hook";
+    return `<div class="card-row">
+      <span class="pulse-dot"></span>
+      <span class="agent-badge">${esc(code)}</span>
+      <div class="row-main">
+        <div class="row-title"><span>${esc(item.label || item.agent)}</span><span class="tag">${esc(src)}</span></div>
+        <div class="row-sub">${esc(proj)}${item.cwd ? " · " + esc(shortPath(item.cwd)) : ""}</div>
+      </div>
+      <div class="row-ctrl">
+        <span class="mono-meta" style="color:var(--ok);font-weight:600">${esc(formatElapsed(item.startedAt))}</span>
+        <button class="btn sm" type="button" data-dismiss="${esc(item.key)}">移除</button>
+      </div>
+    </div>`;
+  }).join("");
+  container.querySelectorAll("[data-dismiss]").forEach((btn) => {
+    btn.onclick = async () => {
+      await fetch("/api/running/dismiss", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ key: btn.dataset.dismiss }),
+      });
+      loadStatus();
+    };
+  });
+}
+
 function renderEvents(events) {
   const items = Array.isArray(events) ? events : [];
   $("navRecentBadge").textContent = String(items.length);
@@ -1338,28 +1419,47 @@ function renderEvents(events) {
     .map((e) => {
       const rawAgent = e.agent || "unknown";
       const displayName = AGENT_NAMES[rawAgent] || rawAgent || "—";
-      const [cls, code] = agentBadgeInfo(rawAgent, displayName);
+      const [, code] = agentBadgeInfo(rawAgent, displayName);
+      const projTag = e.project && e.project !== "unknown" ? `<span class="tag">${esc(e.project)}</span>` : "";
       const wslTag = e.distro ? `<span class="tag">WSL · ${esc(e.distro)}</span>` : "";
       const dur = formatDuration(e.durationMs);
       const durTag = dur ? `<span class="tag">用时 ${esc(dur)}</span>` : "";
-      const time = formatClock(e.ts);
+      const time = `${formatRelative(e.ts)} · ${formatClock(e.ts)}`;
       const text = e.text || e.message || "";
 
       return `<li>
-        <span class="agent-badge ${cls}">${esc(code)}</span>
+        <span class="agent-badge">${esc(code)}</span>
         <div class="event-body">
           <div class="event-head">
             <span class="event-agent">${esc(displayName)}</span>
+            ${projTag}
             ${wslTag}
             ${eventStateTag(e)}
             ${durTag}
             <span class="event-time">${esc(time)}</span>
           </div>
-          <div class="event-text">${esc(text)}</div>
+          <div class="event-text-row">
+            <div class="event-text">${esc(text)}</div>
+            <button class="btn sm" type="button" data-replay="${esc(e.id)}">重播</button>
+          </div>
         </div>
       </li>`;
     })
     .join("");
+  list.querySelectorAll("[data-replay]").forEach((btn) => {
+    btn.onclick = async () => {
+      try {
+        await fetch("/api/replay", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ id: btn.dataset.replay }),
+        });
+        setStatus("已加入重播队列");
+      } catch {
+        setStatus("重播失败", true);
+      }
+    };
+  });
 }
 
 async function loadStatus() {
@@ -1388,6 +1488,7 @@ async function loadStatus() {
       syncDerivedUI();
     }
     renderHooks(s.agents || []);
+    renderRunning(s.running || []);
   } catch {
     setStatus("连接守护进程失败", true);
   }
