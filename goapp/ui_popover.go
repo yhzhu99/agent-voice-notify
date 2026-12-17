@@ -101,14 +101,14 @@ func (p *PopoverView) View(c *ui.Context) {
 						})
 					})
 
-					// Tactile quick actions row: Pause/Resume, Preview, Open at Login
-					ui.Row(c).FillWidth().Gap(6).Children(func() {
+					// Tactile quick actions row: Pause/Resume + Open at Login (2 balanced buttons)
+					ui.Row(c).FillWidth().Gap(7).Children(func() {
 						if isPaused {
 							btn := ui.ButtonBase(c).
 								Key("pop-resume").
 								Grow(1).MinWidth(0).
-								Padding(5.5, 8).
-								Gap(4).
+								Padding(6, 10).
+								Gap(5).
 								Radius(7).
 								Background(palette.warnSoft).
 								Border(1, palette.warnBorder).
@@ -118,8 +118,8 @@ func (p *PopoverView) View(c *ui.Context) {
 								btn = btn.Border(1, palette.warn)
 							}
 							btn.Children(func() {
-								ui.Icon(c, icPlay).Size(11.5, 11.5).TextColor(palette.warnText)
-								ui.Text(c, "恢复播报").FontSize(11.5).FontWeight(500).TextColor(palette.warnText).SingleLine()
+								ui.Icon(c, icPlay).Size(12, 12).TextColor(palette.warnText)
+								ui.Text(c, "立即恢复播报").FontSize(11.5).FontWeight(500).TextColor(palette.warnText).SingleLine()
 							})
 							if btn.Clicked() {
 								s.pause(0)
@@ -128,8 +128,8 @@ func (p *PopoverView) View(c *ui.Context) {
 							btn := ui.ButtonBase(c).
 								Key("pop-pause30").
 								Grow(1).MinWidth(0).
-								Padding(5.5, 8).
-								Gap(4).
+								Padding(6, 10).
+								Gap(5).
 								Radius(7).
 								Background(palette.subtleBg).
 								Border(1, palette.border).
@@ -139,57 +139,35 @@ func (p *PopoverView) View(c *ui.Context) {
 								btn = btn.Background(palette.surfaceHover).Border(1, palette.borderHover)
 							}
 							btn.Children(func() {
-								ui.Icon(c, icMoon).Size(11.5, 11.5).TextColor(palette.secondary)
-								ui.Text(c, "暂停 30 分").FontSize(11.5).FontWeight(500).TextColor(palette.ink).SingleLine()
+								ui.Icon(c, icMoon).Size(12, 12).TextColor(palette.secondary)
+								ui.Text(c, "暂停 30 分钟").FontSize(11.5).FontWeight(500).TextColor(palette.ink).SingleLine()
 							})
 							if btn.Clicked() {
 								s.pause(30)
 							}
 						}
 
-						// Test speech
-						testBtn := ui.ButtonBase(c).
-							Key("pop-test").
-							Padding(5.5, 11).
-							Gap(4).
-							Radius(7).
-							Background(palette.subtleBg).
-							Border(1, palette.border).
-							Cursor(ui.CursorPointer).
-							Center().
-							Shrink(0)
-						if testBtn.Hovered() {
-							testBtn = testBtn.Background(palette.surfaceHover).Border(1, palette.borderHover)
-						}
-						testBtn.Children(func() {
-							ui.Icon(c, icPlay).Size(11.5, 11.5).TextColor(palette.accent)
-							ui.Text(c, "试听").FontSize(11.5).FontWeight(500).TextColor(palette.ink).SingleLine()
-						})
-						if testBtn.Clicked() {
-							s.speakSample()
-						}
-
-						// Open at login toggle chip
+						// Open at login toggle button
 						loginBg, loginBorder, loginDot, loginText := palette.subtleBg, palette.border, palette.switchOff, palette.secondary
 						if openAtLogin {
 							loginBg, loginBorder, loginDot, loginText = palette.accentSoft, palette.accentBorder, palette.accent, palette.accent
 						}
 						loginBtn := ui.ButtonBase(c).
 							Key("pop-autostart").
-							Padding(5.5, 10).
-							Gap(5).
+							Grow(1).MinWidth(0).
+							Padding(6, 10).
+							Gap(6).
 							Radius(7).
 							Background(loginBg).
 							Border(1, loginBorder).
 							Cursor(ui.CursorPointer).
 							Center().
-							Shrink(0).
 							Tooltip("切换登录时自动启动")
 						if loginBtn.Hovered() {
 							loginBtn = loginBtn.Border(1, palette.borderHover)
 						}
 						loginBtn.Children(func() {
-							ui.Box(c).Size(6, 6).Radius(3).Background(loginDot).Shrink(0)
+							ui.Box(c).Size(6.5, 6.5).Radius(3.25).Background(loginDot).Shrink(0)
 							ui.Text(c, "开机自启").FontSize(11.5).FontWeight(500).TextColor(loginText).SingleLine()
 						})
 						if loginBtn.Clicked() {

@@ -63,8 +63,7 @@ func TestPopoverViewRendersAndInteracts(t *testing.T) {
 		"监听播报中",
 		"智能摘要",
 		"本地截取",
-		"暂停 30 分",
-		"试听",
+		"暂停 30 分钟",
 		"开机自启",
 		"运行中",
 		"Antigravity",
@@ -80,6 +79,9 @@ func TestPopoverViewRendersAndInteracts(t *testing.T) {
 		if !tt.HasText(want) {
 			t.Fatalf("popover missing expected text %q; got %v", want, tt.Texts())
 		}
+	}
+	if tt.HasText("试听") {
+		t.Fatalf("popover must not include 试听 button; got %v", tt.Texts())
 	}
 
 	// Footer actions must never clip outside popover bounds.
@@ -98,15 +100,15 @@ func TestPopoverViewRendersAndInteracts(t *testing.T) {
 		t.Fatalf("expected summary mode 'local' after click, got %q", got)
 	}
 
-	// Click "暂停 30 分" and verify paused state reflects immediately.
-	if err := tt.Click("暂停 30 分"); err != nil {
-		t.Fatalf("click 暂停 30 分: %v", err)
+	// Click "暂停 30 分钟" and verify paused state reflects immediately.
+	if err := tt.Click("暂停 30 分钟"); err != nil {
+		t.Fatalf("click 暂停 30 分钟: %v", err)
 	}
 	if !paused(s.getConfig()) {
-		t.Fatalf("expected paused after clicking 暂停 30 分")
+		t.Fatalf("expected paused after clicking 暂停 30 分钟")
 	}
-	if !tt.HasText("恢复播报") {
-		t.Fatalf("expected 恢复播报 button after pausing")
+	if !tt.HasText("立即恢复播报") {
+		t.Fatalf("expected 立即恢复播报 button after pausing")
 	}
 
 	// Click "重播" and verify the event text is enqueued on TTS.

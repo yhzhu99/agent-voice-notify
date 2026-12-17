@@ -7,7 +7,7 @@ Bluetooth speakers (including Xiaomi speakers) work as ordinary system default a
 ## Highlights
 
 - **Menu Bar / Tray Native Popover**: Left-click the menu bar icon (macOS `NSPopover`, Windows floating flyout) for instant access without opening the full settings window; right-click for a minimal quick menu.
-  - **Quick Controls**: Master voice toggle switch, volume slider with one-click mute, summary mode segmented switch (LLM / local), 30-minute pause / instant resume, voice preview, and open-at-login toggle.
+  - **Quick Controls**: Master voice toggle switch, volume slider with one-click mute, summary mode segmented switch (LLM / local), 30-minute pause / instant resume, and open-at-login toggle.
   - **Live Running Agents**: Real-time list of active coding agents (agent label, project name, live elapsed timer, breathing indicator, manual dismiss) with automatic stale expiration so abruptly exited processes never linger.
   - **Recently Finished Preview**: Compact cards for the latest completed turns with project chip, relative timestamps, concise summary, and one-click voice replay.
 - **Native Desktop Settings Console**: Pure-Go MyGo v0.7.4 UI (lazy-created and released on close for minimal idle memory) with toggle switches, segmented controls, sliders, speech rate (0.5x–2.0x), quiet hours, event state filters, custom OpenAI-compatible summary endpoint, Hooks inspection, and full announcement history. The local HTTP console also remains available at `http://127.0.0.1:38472/`.

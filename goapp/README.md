@@ -4,7 +4,7 @@ Native desktop app for local voice notifications and live coding-agent status tr
 
 ## Architecture
 
-- **Menu Bar / Tray Popover** (`ui_popover.go`): Left-click opens a native macOS `NSPopover` (Windows floating flyout) with master switch, volume/mute slider, LLM/local summary toggle, 30-min pause/resume, preview, open-at-login toggle, live running agents, and recently finished summaries with one-click replay. Right-click opens a minimal native menu.
+- **Menu Bar / Tray Popover** (`ui_popover.go`): Left-click opens a native macOS `NSPopover` (Windows floating flyout) with master switch, volume/mute slider, LLM/local summary toggle, 30-min pause/resume, open-at-login toggle, live running agents, and recently finished summaries with one-click replay. Right-click opens a minimal native menu.
 - **Native Settings Window** (`ui_mainwindow.go`): Lazy-created on demand and released on close to keep background RSS minimal and idle CPU at 0%. Covers Notifications & Voice, Summary & Policy, Hooks Integration, and Live Activity & History.
 - **Live Activity Tracker** (`activity.go`): Combines explicit lifecycle start/heartbeat/end hooks with a cached, read-only Codex rollout probe and per-agent stale TTLs.
 - **Local HTTP Daemon** (`daemon.go`): Listens on `127.0.0.1:38472` for hook callbacks (`/api/event`), status (`/api/status`), config patches (`/api/config`), replay (`/api/replay`), dismiss (`/api/running/dismiss`), and an optional embedded browser view (`/`).

@@ -368,24 +368,31 @@ func (a *appState) isOpenAtLogin() bool {
 }
 
 func (a *appState) syncOpenAtLogin() {
-	a.openAtLogin.Store(mygo.App.OpenAtLogin())
+	go func() {
+		v := queryOpenAtLogin()
+		if prev := a.openAtLogin.Swap(v); prev != v {
+			a.invalidateAll()
+		}
+	}()
 }
 
 func (a *appState) setOpenAtLogin(on bool) {
-	if err := mygo.App.SetOpenAtLogin(on); err != nil {
-		if a.logger != nil {
-			a.logger.Printf("set open at login: %v", err)
+	go func() {
+		if err := applyOpenAtLogin(on); err != nil {
+			if a.logger != nil {
+				a.logger.Printf("set open at login: %v", err)
+			}
+			a.openAtLogin.Store(queryOpenAtLogin())
+			a.setToast(truncate(err.Error(), 40), true)
+			return
 		}
-		a.setToast("开机自启设置失败", true)
-		return
-	}
-	a.openAtLogin.Store(mygo.App.OpenAtLogin())
-	if on {
-		a.setToast("已开启开机自启", false)
-	} else {
-		a.setToast("已关闭开机自启", false)
-	}
-	a.invalidateAll()
+		a.openAtLogin.Store(queryOpenAtLogin())
+		if on {
+			a.setToast("已开启开机自启", false)
+		} else {
+			a.setToast("已关闭开机自启", false)
+		}
+	}()
 }
 
 func (a *appState) isInstallingHooks() bool {
@@ -455,11 +462,6 @@ func (a *appState) replayEvent(ev Event) {
 	}
 	a.tts.Enqueue(text)
 	a.setToast("已加入重播队列", false)
-}
-
-func (a *appState) speakSample() {
-	a.tts.Enqueue("语音通知已经就绪。")
-	a.setToast("已加入试听队列", false)
 }
 
 func (a *appState) testSpeech() {
@@ -757,7 +759,6 @@ func (a *appState) buildContextMenu() *mygo.Menu {
 	}
 	return mygo.NewMenu([]*mygo.MenuItem{
 		{Label: "打开完整设置", Click: func(*mygo.MenuItem, *mygo.Window) { a.show() }},
-		{Label: "试听语音", Click: func(*mygo.MenuItem, *mygo.Window) { a.speakSample() }},
 		mygo.Separator(),
 		{Label: toggleLabel, Click: func(*mygo.MenuItem, *mygo.Window) { a.setEnabled(!cfg.Enabled) }},
 		pauseItem,
@@ -823,6 +824,7 @@ func (a *appState) start() {
 		a.logger,
 	)
 	a.daemon.SetTracker(a.tracker)
+	a.daemon.SetOpenAtLoginFn(a.isOpenAtLogin)
 	if err := a.daemon.Start(); err != nil {
 		// Another instance owns the port; ask it to show its settings window.
 		client := http.Client{Timeout: 1500 * time.Millisecond}

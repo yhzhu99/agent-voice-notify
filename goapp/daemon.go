@@ -22,8 +22,9 @@ type Daemon struct {
 	store     *Store
 	tts       *TTS
 	announcer *Announcer
-	tracker   *ActivityTracker
-	onShow    func()
+	tracker     *ActivityTracker
+	openAtLogin func() bool
+	onShow      func()
 	onQuit    func()
 	startedAt int64
 	listener  net.Listener
@@ -33,6 +34,10 @@ type Daemon struct {
 
 func (d *Daemon) SetTracker(tracker *ActivityTracker) {
 	d.tracker = tracker
+}
+
+func (d *Daemon) SetOpenAtLoginFn(fn func() bool) {
+	d.openAtLogin = fn
 }
 
 func NewDaemon(getConfig func() Config, setConfig func(Config), store *Store, tts *TTS, announcer *Announcer, onShow, onQuit func(), logger *log.Logger) *Daemon {
@@ -141,18 +146,23 @@ func (d *Daemon) status(w http.ResponseWriter) {
 			running = list
 		}
 	}
+	openAtLogin := false
+	if d.openAtLogin != nil {
+		openAtLogin = d.openAtLogin()
+	}
 	writeJSON(w, 200, map[string]any{
-		"ok":       true,
-		"pid":      os.Getpid(),
-		"port":     38472,
-		"uptime":   time.Now().UnixMilli() - d.startedAt,
-		"config":   cfg,
-		"queue":    map[string]any{"size": d.tts.QueueLen()},
-		"tts":      d.tts.Status(),
-		"recent":   last,
-		"running":  running,
-		"platform": runtime.GOOS,
-		"agents":   HookStatuses(),
+		"ok":          true,
+		"pid":         os.Getpid(),
+		"port":        38472,
+		"uptime":      time.Now().UnixMilli() - d.startedAt,
+		"config":      cfg,
+		"queue":       map[string]any{"size": d.tts.QueueLen()},
+		"tts":         d.tts.Status(),
+		"recent":      last,
+		"running":     running,
+		"openAtLogin": openAtLogin,
+		"platform":    runtime.GOOS,
+		"agents":      HookStatuses(),
 	})
 }
 
