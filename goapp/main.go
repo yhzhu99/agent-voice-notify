@@ -660,13 +660,29 @@ func (a *appState) updateLiveTicker() {
 		go func() {
 			ticker := time.NewTicker(1 * time.Second)
 			defer ticker.Stop()
+			lastKey := ""
 			for {
 				select {
 				case <-stop:
 					return
-				case <-ticker.C:
+				case now := <-ticker.C:
+					running := a.runningSnapshot()
+					cfg := a.getConfig()
+					toast, _ := a.currentToast(now)
 					a.updateTrayAppearance()
-					a.invalidateAll()
+
+					var key string
+					if len(running) > 0 {
+						// Tick every second so live elapsed durations stay accurate.
+						key = fmt.Sprintf("run:%d:%d:%t:%s", len(running), now.Unix(), paused(cfg), toast)
+					} else {
+						// Idle: only redraw when pause/toast changes or every 30s for relative timestamps.
+						key = fmt.Sprintf("idle:%d:%t:%s", now.Unix()/30, paused(cfg), toast)
+					}
+					if key != lastKey {
+						lastKey = key
+						a.invalidateAll()
+					}
 				}
 			}
 		}()
