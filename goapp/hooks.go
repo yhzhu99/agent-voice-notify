@@ -26,6 +26,7 @@ type HookStatus struct {
 	File      string `json:"file"`
 	Installed bool   `json:"installed"`
 	Note      string `json:"note"`
+	LiveMode  string `json:"liveMode,omitempty"`
 }
 
 const hookMarker = "agent-voice-notify"
@@ -51,6 +52,24 @@ func hookCommand(agent string) string {
 	return fmt.Sprintf("\"%s\" hook --agent %s --url http://127.0.0.1:38472 --marker %s", executablePath(), agent, hookMarker)
 }
 
+func hookCommandWithEvent(agent, event string) string {
+	cmd := hookCommand(agent)
+	if event != "" {
+		cmd += " --event " + event
+	}
+	return cmd
+}
+
+func writeFileIfChanged(path string, content []byte, perm os.FileMode) error {
+	if existing, err := os.ReadFile(path); err == nil && bytes.Equal(existing, content) {
+		return nil
+	}
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		return err
+	}
+	return os.WriteFile(path, content, perm)
+}
+
 func readJSONMap(path string) map[string]any {
 	data, err := os.ReadFile(path)
 	if err != nil {
@@ -64,15 +83,12 @@ func readJSONMap(path string) map[string]any {
 }
 
 func writeJSONMap(path string, value map[string]any) error {
-	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
-		return err
-	}
 	data, err := json.MarshalIndent(value, "", "  ")
 	if err != nil {
 		return err
 	}
 	data = append(data, '\n')
-	return os.WriteFile(path, data, 0o644)
+	return writeFileIfChanged(path, data, 0o644)
 }
 
 func containsMarker(value any) bool {
@@ -82,6 +98,14 @@ func containsMarker(value any) bool {
 }
 
 func installJSONHook(path, event, agent string, timeout int, name string) error {
+	return installJSONHookCommand(path, event, hookCommand(agent), timeout, name)
+}
+
+func installJSONHookEvent(path, event, agent, eventFlag string, timeout int, name string) error {
+	return installJSONHookCommand(path, event, hookCommandWithEvent(agent, eventFlag), timeout, name)
+}
+
+func installJSONHookCommand(path, event, command string, timeout int, name string) error {
 	data := readJSONMap(path)
 	hooks, _ := data["hooks"].(map[string]any)
 	if hooks == nil {
@@ -90,7 +114,7 @@ func installJSONHook(path, event, agent string, timeout int, name string) error 
 	groups, _ := hooks[event].([]any)
 	handler := map[string]any{
 		"type":    "command",
-		"command": hookCommand(agent),
+		"command": command,
 		"timeout": timeout,
 	}
 	if name != "" {
@@ -218,31 +242,36 @@ func installWSL() {
 			return err == nil
 		}
 		if has(".codex") {
-			_ = installWSLJSONHook(distro, home, wrapper, ".codex/hooks.json", "Stop", "codex", 10, "")
+			_ = installWSLJSONHook(distro, home, wrapper, ".codex/hooks.json", "Stop", "codex", "", 10, "")
 		}
 		if has(".claude") {
-			_ = installWSLJSONHook(distro, home, wrapper, ".claude/settings.json", "Stop", "claude", 10, "")
+			_ = installWSLJSONHook(distro, home, wrapper, ".claude/settings.json", "UserPromptSubmit", "claude", "UserPromptSubmit", 5, "")
+			_ = installWSLJSONHook(distro, home, wrapper, ".claude/settings.json", "Stop", "claude", "", 10, "")
+			_ = installWSLJSONHook(distro, home, wrapper, ".claude/settings.json", "SessionEnd", "claude", "SessionEnd", 5, "")
 		}
 		if has(".gemini") {
-			_ = installWSLJSONHook(distro, home, wrapper, ".gemini/settings.json", "AfterAgent", "gemini", 5000, hookMarker)
+			_ = installWSLJSONHook(distro, home, wrapper, ".gemini/settings.json", "BeforeAgent", "gemini", "BeforeAgent", 3000, hookMarker)
+			_ = installWSLJSONHook(distro, home, wrapper, ".gemini/settings.json", "AfterAgent", "gemini", "", 5000, hookMarker)
 		}
 		if has(".copilot") {
-			data := map[string]any{"version": 1, "hooks": map[string]any{"agentStop": []any{map[string]any{
-				"type": "command", "command": wslHookCommand(wrapper, "copilot"), "timeoutSec": 5,
-			}}}}
+			data := map[string]any{"version": 1, "hooks": map[string]any{
+				"userPromptSubmitted": []any{map[string]any{
+					"type": "command", "command": wslHookCommandWithEvent(wrapper, "copilot", "userPromptSubmitted"), "timeoutSec": 3,
+				}},
+				"agentStop": []any{map[string]any{
+					"type": "command", "command": wslHookCommand(wrapper, "copilot"), "timeoutSec": 5,
+				}},
+			}}
 			_ = writeJSONMap(wslPath(distro, home, ".copilot/hooks/agent-voice-notify.json"), data)
 		}
 		if has(".omp/agent") {
-			_ = os.MkdirAll(wslPath(distro, home, ".omp/agent/hooks/post"), 0o755)
-			_ = os.WriteFile(wslPath(distro, home, ".omp/agent/hooks/post/agent-voice-notify.ts"), []byte(ompWSLExtension()), 0o644)
+			_ = writeFileIfChanged(wslPath(distro, home, ".omp/agent/hooks/post/agent-voice-notify.ts"), []byte(ompWSLExtension()), 0o644)
 		}
 		if has(".pi/agent") {
-			_ = os.MkdirAll(wslPath(distro, home, ".pi/agent/extensions"), 0o755)
-			_ = os.WriteFile(wslPath(distro, home, ".pi/agent/extensions/agent-voice-notify.ts"), []byte(piWSLExtension()), 0o644)
+			_ = writeFileIfChanged(wslPath(distro, home, ".pi/agent/extensions/agent-voice-notify.ts"), []byte(piWSLExtension()), 0o644)
 		}
 		if has(".config/opencode") {
-			_ = os.MkdirAll(wslPath(distro, home, ".config/opencode/plugins"), 0o755)
-			_ = os.WriteFile(wslPath(distro, home, ".config/opencode/plugins/agent-voice-notify.js"), []byte(opencodeWSLExtension()), 0o644)
+			_ = writeFileIfChanged(wslPath(distro, home, ".config/opencode/plugins/agent-voice-notify.js"), []byte(opencodeWSLExtension()), 0o644)
 		}
 		if has(".gemini/config") {
 			_ = installAgyHook(wslPath(distro, home, ".gemini/config/hooks.json"), wslHookCommand(wrapper, "agy")+" --event Stop")
@@ -266,56 +295,71 @@ func wslHookCommand(wrapper, agent string) string {
 	return fmt.Sprintf("\"%s\" hook --agent %s --url http://127.0.0.1:38472 --marker %s", wrapper, agent, hookMarker)
 }
 
-func installWSLJSONHook(distro, home, wrapper, rel, event, agent string, timeout int, name string) error {
+func wslHookCommandWithEvent(wrapper, agent, event string) string {
+	cmd := wslHookCommand(wrapper, agent)
+	if event != "" {
+		cmd += " --event " + event
+	}
+	return cmd
+}
+
+func installWSLJSONHook(distro, home, wrapper, rel, event, agent, eventFlag string, timeout int, name string) error {
 	file := wslPath(distro, home, rel)
-	data := readJSONMap(file)
-	hooks, _ := data["hooks"].(map[string]any)
-	if hooks == nil {
-		hooks = map[string]any{}
-	}
-	groups, _ := hooks[event].([]any)
-	var kept []any
-	for _, group := range groups {
-		if !containsMarker(group) {
-			kept = append(kept, group)
-		}
-	}
-	handler := map[string]any{"type": "command", "command": wslHookCommand(wrapper, agent), "timeout": timeout}
-	if name != "" {
-		handler["name"] = name
-	}
-	kept = append(kept, map[string]any{"hooks": []any{handler}})
-	hooks[event] = kept
-	data["hooks"] = hooks
-	return writeJSONMap(file, data)
+	return installJSONHookCommand(file, event, wslHookCommandWithEvent(wrapper, agent, eventFlag), timeout, name)
 }
 
 func ompWSLExtension() string {
 	return `// agent-voice-notify
 const ENDPOINT = "http://127.0.0.1:38472/api/event?agent=omp";
 
+async function post(eventName, payload, timeoutMs = 450) {
+  try {
+    const distro = process.env.WSL_DISTRO_NAME || "";
+    await fetch(ENDPOINT + "&distro=" + encodeURIComponent(distro) + "&event=" + encodeURIComponent(eventName), {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      signal: AbortSignal.timeout(timeoutMs),
+      body: JSON.stringify({ event: eventName, payload }),
+    });
+  } catch {
+    // Notification delivery must never affect the agent turn.
+  }
+}
+
 export default function agentVoiceNotify(pi) {
+  pi.on("agent_start", async (event, ctx) => {
+    await post("turn_start", {
+      hook_event_name: "agent_start",
+      session_id: event?.session_id || ctx?.sessionManager?.getSessionId?.() || "",
+      cwd: ctx?.cwd,
+    });
+  });
+
+  pi.on("turn_start", async (event, ctx) => {
+    await post("turn_start", {
+      hook_event_name: "turn_start",
+      session_id: event?.session_id || ctx?.sessionManager?.getSessionId?.() || "",
+      cwd: ctx?.cwd,
+    });
+  });
+
+  pi.on("agent_end", async (event, ctx) => {
+    await post("turn_end_silent", {
+      hook_event_name: "agent_end",
+      session_id: event?.session_id || ctx?.sessionManager?.getSessionId?.() || "",
+      cwd: ctx?.cwd,
+    });
+  });
+
   pi.on("session_stop", async (event, ctx) => {
-    try {
-      const distro = process.env.WSL_DISTRO_NAME || "";
-      await fetch(ENDPOINT + "&distro=" + encodeURIComponent(distro), {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        signal: AbortSignal.timeout(1200),
-        body: JSON.stringify({
-          payload: {
-            hook_event_name: "session_stop",
-            session_id: event?.session_id,
-            turn_id: event?.turn_id,
-            cwd: ctx?.cwd,
-            last_assistant_message: event?.last_assistant_message,
-            transcript_path: event?.session_file,
-          },
-        }),
-      });
-    } catch {
-      // Notification delivery must never affect the agent turn.
-    }
+    await post("session_stop", {
+      hook_event_name: "session_stop",
+      session_id: event?.session_id,
+      turn_id: event?.turn_id,
+      cwd: ctx?.cwd,
+      last_assistant_message: event?.last_assistant_message,
+      transcript_path: event?.session_file,
+    }, 1200);
   });
 }
 `
@@ -325,7 +369,31 @@ func piWSLExtension() string {
 	return `// agent-voice-notify
 let lastMessage = "";
 
+async function post(eventName, payload, timeoutMs = 450) {
+  try {
+    const distro = process.env.WSL_DISTRO_NAME || "";
+    await fetch("http://127.0.0.1:38472/api/event?agent=pi&distro=" + encodeURIComponent(distro) + "&event=" + encodeURIComponent(eventName), {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      signal: AbortSignal.timeout(timeoutMs),
+      body: JSON.stringify({ event: eventName, payload }),
+    });
+  } catch {
+    // Notification delivery must never affect the agent turn.
+  }
+}
+
 export default function agentVoiceNotify(pi) {
+  pi.on("agent_start", async (event, ctx) => {
+    const sessionId = ctx?.sessionManager?.getSessionId?.() || "";
+    await post("turn_start", { hook_event_name: "agent_start", session_id: sessionId, cwd: ctx?.cwd });
+  });
+
+  pi.on("turn_start", async (event, ctx) => {
+    const sessionId = ctx?.sessionManager?.getSessionId?.() || "";
+    await post("turn_start", { hook_event_name: "turn_start", session_id: sessionId, cwd: ctx?.cwd });
+  });
+
   pi.on("turn_end", async (event) => {
     const content = event?.message?.content;
     if (Array.isArray(content)) {
@@ -335,26 +403,19 @@ export default function agentVoiceNotify(pi) {
     }
   });
 
+  pi.on("agent_end", async (event, ctx) => {
+    const sessionId = ctx?.sessionManager?.getSessionId?.() || "";
+    await post("turn_end_silent", { hook_event_name: "agent_end", session_id: sessionId, cwd: ctx?.cwd });
+  });
+
   pi.on("agent_settled", async (event, ctx) => {
-    try {
-      const distro = process.env.WSL_DISTRO_NAME || "";
-      const sessionId = ctx?.sessionManager?.getSessionId?.() || "";
-      await fetch("http://127.0.0.1:38472/api/event?agent=pi&distro=" + encodeURIComponent(distro), {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        signal: AbortSignal.timeout(1200),
-        body: JSON.stringify({
-          payload: {
-            hook_event_name: "agent_settled",
-            session_id: sessionId,
-            cwd: ctx?.cwd,
-            last_assistant_message: lastMessage,
-          },
-        }),
-      });
-    } catch {
-      // Notification delivery must never affect the agent turn.
-    }
+    const sessionId = ctx?.sessionManager?.getSessionId?.() || "";
+    await post("agent_settled", {
+      hook_event_name: "agent_settled",
+      session_id: sessionId,
+      cwd: ctx?.cwd,
+      last_assistant_message: lastMessage,
+    }, 1200);
   });
 }
 `
@@ -375,6 +436,20 @@ function lastAssistantText(messages) {
 export const AgentVoiceNotify = async ({ client, directory }) => {
   return {
     event: async ({ event }) => {
+      const distro = process.env.WSL_DISTRO_NAME || "";
+      if (event.type === "session.status" && event.properties?.status?.type === "busy") {
+        const sessionID = event.properties?.sessionID;
+        if (!sessionID) return;
+        try {
+          await fetch("http://127.0.0.1:38472/api/event?agent=opencode&event=turn_start&distro=" + encodeURIComponent(distro), {
+            method: "POST",
+            headers: { "content-type": "application/json" },
+            signal: AbortSignal.timeout(450),
+            body: JSON.stringify({ event: "turn_start", payload: { hook_event_name: "session.busy", session_id: sessionID, cwd: directory } }),
+          });
+        } catch {}
+        return;
+      }
       if (event.type !== "session.idle") return;
       const sessionID = event.properties?.sessionID;
       if (!sessionID) return;
@@ -385,7 +460,6 @@ export const AgentVoiceNotify = async ({ client, directory }) => {
         message = lastAssistantText(Array.isArray(messages) ? messages : []);
       } catch {}
       try {
-        const distro = process.env.WSL_DISTRO_NAME || "";
         await fetch("http://127.0.0.1:38472/api/event?agent=opencode&distro=" + encodeURIComponent(distro), {
           method: "POST",
           headers: { "content-type": "application/json" },
@@ -551,27 +625,108 @@ func ompExtension() string {
 	return `// agent-voice-notify
 const ENDPOINT = "http://127.0.0.1:38472/api/event?agent=omp";
 
+async function post(eventName, payload, timeoutMs = 450) {
+  try {
+    await fetch(ENDPOINT + "&event=" + encodeURIComponent(eventName), {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      signal: AbortSignal.timeout(timeoutMs),
+      body: JSON.stringify({ event: eventName, payload }),
+    });
+  } catch {
+    // Notification delivery must never affect the agent turn.
+  }
+}
+
 export default function agentVoiceNotify(pi) {
+  pi.on("agent_start", async (event, ctx) => {
+    await post("turn_start", {
+      hook_event_name: "agent_start",
+      session_id: event?.session_id || ctx?.sessionManager?.getSessionId?.() || "",
+      cwd: ctx?.cwd,
+    });
+  });
+
+  pi.on("turn_start", async (event, ctx) => {
+    await post("turn_start", {
+      hook_event_name: "turn_start",
+      session_id: event?.session_id || ctx?.sessionManager?.getSessionId?.() || "",
+      cwd: ctx?.cwd,
+    });
+  });
+
+  pi.on("agent_end", async (event, ctx) => {
+    await post("turn_end_silent", {
+      hook_event_name: "agent_end",
+      session_id: event?.session_id || ctx?.sessionManager?.getSessionId?.() || "",
+      cwd: ctx?.cwd,
+    });
+  });
+
   pi.on("session_stop", async (event, ctx) => {
-    try {
-      await fetch(ENDPOINT, {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        signal: AbortSignal.timeout(1200),
-        body: JSON.stringify({
-          payload: {
-            hook_event_name: "session_stop",
-            session_id: event?.session_id,
-            turn_id: event?.turn_id,
-            cwd: ctx?.cwd,
-            last_assistant_message: event?.last_assistant_message,
-            transcript_path: event?.session_file,
-          },
-        }),
-      });
-    } catch {
-      // Notification delivery must never affect the agent turn.
+    await post("session_stop", {
+      hook_event_name: "session_stop",
+      session_id: event?.session_id,
+      turn_id: event?.turn_id,
+      cwd: ctx?.cwd,
+      last_assistant_message: event?.last_assistant_message,
+      transcript_path: event?.session_file,
+    }, 1200);
+  });
+}
+`
+}
+
+func piLocalExtension() string {
+	return `// agent-voice-notify
+let lastMessage = "";
+
+async function post(eventName, payload, timeoutMs = 450) {
+  try {
+    await fetch("http://127.0.0.1:38472/api/event?agent=pi&event=" + encodeURIComponent(eventName), {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      signal: AbortSignal.timeout(timeoutMs),
+      body: JSON.stringify({ event: eventName, payload }),
+    });
+  } catch {
+    // Notification delivery must never affect the agent turn.
+  }
+}
+
+export default function agentVoiceNotify(pi) {
+  pi.on("agent_start", async (event, ctx) => {
+    const sessionId = ctx?.sessionManager?.getSessionId?.() || "";
+    await post("turn_start", { hook_event_name: "agent_start", session_id: sessionId, cwd: ctx?.cwd });
+  });
+
+  pi.on("turn_start", async (event, ctx) => {
+    const sessionId = ctx?.sessionManager?.getSessionId?.() || "";
+    await post("turn_start", { hook_event_name: "turn_start", session_id: sessionId, cwd: ctx?.cwd });
+  });
+
+  pi.on("turn_end", async (event) => {
+    const content = event?.message?.content;
+    if (Array.isArray(content)) {
+      lastMessage = content.filter((part) => part?.type === "text" && part.text).map((part) => part.text).join("\n");
+    } else if (typeof event?.message === "string") {
+      lastMessage = event.message;
     }
+  });
+
+  pi.on("agent_end", async (event, ctx) => {
+    const sessionId = ctx?.sessionManager?.getSessionId?.() || "";
+    await post("turn_end_silent", { hook_event_name: "agent_end", session_id: sessionId, cwd: ctx?.cwd });
+  });
+
+  pi.on("agent_settled", async (event, ctx) => {
+    const sessionId = ctx?.sessionManager?.getSessionId?.() || "";
+    await post("agent_settled", {
+      hook_event_name: "agent_settled",
+      session_id: sessionId,
+      cwd: ctx?.cwd,
+      last_assistant_message: lastMessage,
+    }, 1200);
   });
 }
 `
@@ -580,8 +735,20 @@ export default function agentVoiceNotify(pi) {
 func installOMP() {
 	dir := homePath(".omp", "agent")
 	path := filepath.Join(dir, "hooks", "post", "agent-voice-notify.ts")
-	_ = os.MkdirAll(filepath.Dir(path), 0o755)
-	_ = os.WriteFile(path, []byte(ompExtension()), 0o644)
+	_ = writeFileIfChanged(path, []byte(ompExtension()), 0o644)
+}
+
+func piLocalDirExists() bool {
+	info, err := os.Stat(homePath(".pi", "agent"))
+	return err == nil && info.IsDir()
+}
+
+func installPiLocal() {
+	if !piLocalDirExists() {
+		return
+	}
+	path := homePath(".pi", "agent", "extensions", "agent-voice-notify.ts")
+	_ = writeFileIfChanged(path, []byte(piLocalExtension()), 0o644)
 }
 
 func zcodeConfigPath() string {
@@ -876,7 +1043,18 @@ func agyHooksPath() string {
 
 func installAgyHook(path, command string) error {
 	data := readJSONMap(path)
+	preCmd := strings.Replace(command, "--event Stop", "--event PreInvocation", 1)
+	if preCmd == command {
+		preCmd = command + " --event PreInvocation"
+	}
 	entry := map[string]any{
+		"PreInvocation": []any{
+			map[string]any{
+				"type":    "command",
+				"command": preCmd,
+				"timeout": 3,
+			},
+		},
 		"Stop": []any{
 			map[string]any{
 				"type":    "command",
@@ -897,23 +1075,42 @@ func installAgyHook(path, command string) error {
 }
 
 func InstallHooks() []HookStatus {
+	// Keep Codex hooks.json Stop entry untouched (preserves /hooks trust hash) and
+	// preserve multiline Computer Use notify in config.toml; Codex live status is probed read-only.
 	_ = installJSONHook(homePath(".codex", "hooks.json"), "Stop", "codex", 10, "")
 	setCodexNotify()
+	_ = installJSONHookEvent(homePath(".claude", "settings.json"), "UserPromptSubmit", "claude", "UserPromptSubmit", 5, "")
 	_ = installJSONHook(homePath(".claude", "settings.json"), "Stop", "claude", 10, "")
+	_ = installJSONHookEvent(homePath(".claude", "settings.json"), "SessionEnd", "claude", "SessionEnd", 5, "")
+	_ = installJSONHookEvent(homePath(".gemini", "settings.json"), "BeforeAgent", "gemini", "BeforeAgent", 3000, hookMarker)
 	_ = installJSONHook(homePath(".gemini", "settings.json"), "AfterAgent", "gemini", 5000, hookMarker)
 	_ = installAgyHook(agyHooksPath(), hookCommand("agy")+" --event Stop")
-	command := hookCommand("copilot")
-	handler := map[string]any{"type": "command", "command": command, "timeoutSec": 5}
+
+	copilotStart := map[string]any{"type": "command", "command": hookCommandWithEvent("copilot", "userPromptSubmitted"), "timeoutSec": 3}
+	copilotStop := map[string]any{"type": "command", "command": hookCommand("copilot"), "timeoutSec": 5}
 	if runtime.GOOS == "windows" {
-		handler = map[string]any{
+		escapedExe := strings.ReplaceAll(executablePath(), "'", "''")
+		copilotStart = map[string]any{
 			"type":       "command",
-			"powershell": fmt.Sprintf("& '%s' 'hook' '--agent' 'copilot' '--url' 'http://127.0.0.1:38472' '--marker' '%s'", strings.ReplaceAll(executablePath(), "'", "''"), hookMarker),
+			"powershell": fmt.Sprintf("& '%s' 'hook' '--agent' 'copilot' '--url' 'http://127.0.0.1:38472' '--marker' '%s' '--event' 'userPromptSubmitted'", escapedExe, hookMarker),
+			"timeoutSec": 3,
+		}
+		copilotStop = map[string]any{
+			"type":       "command",
+			"powershell": fmt.Sprintf("& '%s' 'hook' '--agent' 'copilot' '--url' 'http://127.0.0.1:38472' '--marker' '%s'", escapedExe, hookMarker),
 			"timeoutSec": 5,
 		}
 	}
-	data := map[string]any{"version": 1, "hooks": map[string]any{"agentStop": []any{handler}}}
+	data := map[string]any{
+		"version": 1,
+		"hooks": map[string]any{
+			"userPromptSubmitted": []any{copilotStart},
+			"agentStop":           []any{copilotStop},
+		},
+	}
 	_ = writeJSONMap(homePath(".copilot", "hooks", "agent-voice-notify.json"), data)
 	installOMP()
+	installPiLocal()
 	installZCodeHook()
 	installWSL()
 	invalidateWSLStatus()
@@ -922,34 +1119,40 @@ func InstallHooks() []HookStatus {
 
 func HookStatuses() []HookStatus {
 	var statuses []HookStatus
-	codex := HookStatus{Agent: "codex", Label: "Codex", File: homePath(".codex", "hooks.json")}
+	codex := HookStatus{Agent: "codex", Label: "Codex", File: homePath(".codex", "hooks.json"), LiveMode: "结束 Hook + 实时探测"}
 	codex.Installed = hookInstalled(codex.File)
 	if codex.Installed {
 		codex.Note = codexNote()
 	}
 	statuses = append(statuses, codex)
 
-	claude := HookStatus{Agent: "claude", Label: "Claude", File: homePath(".claude", "settings.json")}
+	claude := HookStatus{Agent: "claude", Label: "Claude", File: homePath(".claude", "settings.json"), LiveMode: "启停 Hook"}
 	claude.Installed = hookInstalled(claude.File)
 	statuses = append(statuses, claude)
 
-	gemini := HookStatus{Agent: "gemini", Label: "Gemini", File: homePath(".gemini", "settings.json")}
+	gemini := HookStatus{Agent: "gemini", Label: "Gemini", File: homePath(".gemini", "settings.json"), LiveMode: "启停 Hook"}
 	gemini.Installed = hookInstalled(gemini.File)
 	statuses = append(statuses, gemini)
 
-	agy := HookStatus{Agent: "agy", Label: "Antigravity", File: agyHooksPath()}
+	agy := HookStatus{Agent: "agy", Label: "Antigravity", File: agyHooksPath(), LiveMode: "启停 Hook"}
 	agy.Installed = hookInstalled(agy.File)
 	statuses = append(statuses, agy)
 
-	copilot := HookStatus{Agent: "copilot", Label: "Copilot", File: homePath(".copilot", "hooks", "agent-voice-notify.json")}
+	copilot := HookStatus{Agent: "copilot", Label: "Copilot", File: homePath(".copilot", "hooks", "agent-voice-notify.json"), LiveMode: "启停 Hook"}
 	copilot.Installed = hookInstalled(copilot.File)
 	statuses = append(statuses, copilot)
 
-	omp := HookStatus{Agent: "omp", Label: "OMP", File: homePath(".omp", "agent", "hooks", "post", "agent-voice-notify.ts")}
+	omp := HookStatus{Agent: "omp", Label: "OMP", File: homePath(".omp", "agent", "hooks", "post", "agent-voice-notify.ts"), LiveMode: "启停 Hook"}
 	omp.Installed = hookInstalled(omp.File)
 	statuses = append(statuses, omp)
 
-	zcode := HookStatus{Agent: "zcode", Label: "ZCode", File: zcodeConfigPath()}
+	if piLocalDirExists() {
+		pi := HookStatus{Agent: "pi", Label: "Pi", File: homePath(".pi", "agent", "extensions", "agent-voice-notify.ts"), LiveMode: "启停 Hook"}
+		pi.Installed = hookInstalled(pi.File)
+		statuses = append(statuses, pi)
+	}
+
+	zcode := HookStatus{Agent: "zcode", Label: "ZCode", File: zcodeConfigPath(), LiveMode: "结束 Hook"}
 	zcode.Installed = hookInstalled(zcode.File)
 	statuses = append(statuses, zcode)
 
@@ -970,7 +1173,10 @@ func removeAgyHook(path string) {
 
 func removeWSLHooks(distro, home string) {
 	removeJSONHook(wslPath(distro, home, ".codex/hooks.json"), "Stop")
+	removeJSONHook(wslPath(distro, home, ".claude/settings.json"), "UserPromptSubmit")
 	removeJSONHook(wslPath(distro, home, ".claude/settings.json"), "Stop")
+	removeJSONHook(wslPath(distro, home, ".claude/settings.json"), "SessionEnd")
+	removeJSONHook(wslPath(distro, home, ".gemini/settings.json"), "BeforeAgent")
 	removeJSONHook(wslPath(distro, home, ".gemini/settings.json"), "AfterAgent")
 	removeAgyHook(wslPath(distro, home, ".gemini/config/hooks.json"))
 	_ = os.Remove(wslPath(distro, home, ".copilot/hooks/agent-voice-notify.json"))
@@ -982,7 +1188,10 @@ func removeWSLHooks(distro, home string) {
 
 func UninstallHooks() {
 	removeJSONHook(homePath(".codex", "hooks.json"), "Stop")
+	removeJSONHook(homePath(".claude", "settings.json"), "UserPromptSubmit")
 	removeJSONHook(homePath(".claude", "settings.json"), "Stop")
+	removeJSONHook(homePath(".claude", "settings.json"), "SessionEnd")
+	removeJSONHook(homePath(".gemini", "settings.json"), "BeforeAgent")
 	removeJSONHook(homePath(".gemini", "settings.json"), "AfterAgent")
 	removeAgyHook(homePath(".gemini", "config", "hooks.json"))
 	_ = os.Remove(homePath(".copilot", "hooks", "agent-voice-notify.json"))

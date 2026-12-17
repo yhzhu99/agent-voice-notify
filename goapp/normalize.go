@@ -185,7 +185,13 @@ func codexTranscriptPath(sessionID, distro string) string {
 }
 
 func classifyKind(eventName string, payload map[string]any) string {
-	name := strings.ToLower(strings.NewReplacer("_", "", "-", "", " ", "").Replace(eventName))
+	name := strings.ToLower(strings.NewReplacer("_", "", "-", "", ".", "", " ", "").Replace(eventName))
+	switch name {
+	case "preinvocation", "userpromptsubmit", "userpromptsubmitted", "beforeagent", "beforeagentstart", "agentstart", "turnstart", "sessionbusy", "running":
+		return "turn_start"
+	case "turnendsilent", "agentend":
+		return "turn_end_silent"
+	}
 	if firstString(payload, "terminationReason") == "ERROR" {
 		return "error"
 	}
@@ -204,7 +210,7 @@ func classifyKind(eventName string, payload map[string]any) string {
 	if strings.Contains(name, "sessionstart") {
 		return "session_start"
 	}
-	if strings.Contains(name, "sessionend") {
+	if strings.Contains(name, "sessionend") || strings.Contains(name, "sessionshutdown") {
 		return "session_end"
 	}
 	return "turn_end"
@@ -658,6 +664,21 @@ func Normalize(agent string, root map[string]any, distro, cwd, eventOverride str
 	}
 	transcript := firstString(payload, "transcript_path", "transcriptPath", "transcript-path", "session-file", "transcript")
 
+	// Fast-path non-speaking lifecycle events without scanning transcripts.
+	if kind == "turn_start" || kind == "turn_end_silent" || kind == "session_end" {
+		return Event{
+			TS:         time.Now().UnixMilli(),
+			Agent:      agent,
+			Distro:     distro,
+			Project:    projectName(cwdValue, distro, loadConfig().ProjectAliases),
+			Kind:       kind,
+			SessionID:  sessionID,
+			TurnID:     turnID,
+			Cwd:        cwdValue,
+			Transcript: transcript,
+		}, ""
+	}
+
 	rawMessage := ""
 	for _, key := range []string{"last_assistant_message", "lastAssistantMessage", "last-assistant-message", "last_message", "lastMessage", "last-message", "assistant_message", "prompt_response", "response", "message", "text", "output"} {
 		if v, ok := payload[key]; ok {
@@ -765,6 +786,8 @@ func Normalize(agent string, root map[string]any, distro, cwd, eventOverride str
 		Message:     message,
 		UserMessage: truncate(userMessage, 1000),
 		Excerpt:     excerpt,
+		Cwd:         cwdValue,
+		Transcript:  transcript,
 		DurationMs:  duration,
 	}, ""
 }

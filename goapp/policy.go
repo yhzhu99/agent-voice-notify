@@ -51,7 +51,7 @@ func ShouldSpeak(event Event, cfg Config, now time.Time) (bool, string) {
 	if paused(cfg) {
 		return false, "paused"
 	}
-	if event.Kind == "session_start" || event.Kind == "session_end" {
+	if event.Kind == "session_start" || event.Kind == "session_end" || event.Kind == "turn_start" || event.Kind == "turn_end_silent" {
 		return false, "session-boundary"
 	}
 	if event.Kind == "subagent_end" {

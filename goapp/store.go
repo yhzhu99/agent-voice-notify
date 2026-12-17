@@ -22,7 +22,9 @@ type Event struct {
 	Message     string `json:"message"`
 	UserMessage string `json:"-"`
 	Excerpt     string `json:"-"`
-	Text       string `json:"text"`
+	Cwd         string `json:"-"`
+	Transcript  string `json:"-"`
+	Text        string `json:"text"`
 	Speech     string `json:"speech"`
 	Reason     string `json:"reason"`
 	DurationMs int64  `json:"durationMs"`
@@ -119,6 +121,20 @@ func (s *Store) Last() (Event, bool) {
 		return Event{}, false
 	}
 	return s.events[len(s.events)-1], true
+}
+
+func (s *Store) FindByID(id string) (Event, bool) {
+	if id == "" {
+		return Event{}, false
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for i := len(s.events) - 1; i >= 0; i-- {
+		if s.events[i].ID == id {
+			return s.events[i], true
+		}
+	}
+	return Event{}, false
 }
 
 func (s *Store) IsDuplicate(key string, ttl time.Duration) bool {

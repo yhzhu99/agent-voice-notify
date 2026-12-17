@@ -22,12 +22,17 @@ type Daemon struct {
 	store     *Store
 	tts       *TTS
 	announcer *Announcer
+	tracker   *ActivityTracker
 	onShow    func()
 	onQuit    func()
 	startedAt int64
 	listener  net.Listener
 	server    *http.Server
 	logger    *log.Logger
+}
+
+func (d *Daemon) SetTracker(tracker *ActivityTracker) {
+	d.tracker = tracker
 }
 
 func NewDaemon(getConfig func() Config, setConfig func(Config), store *Store, tts *TTS, announcer *Announcer, onShow, onQuit func(), logger *log.Logger) *Daemon {
@@ -102,6 +107,10 @@ func (d *Daemon) handle(w http.ResponseWriter, r *http.Request) {
 		d.notify(w, r)
 	case r.Method == http.MethodPost && r.URL.Path == "/api/test":
 		d.test(w, r)
+	case r.Method == http.MethodPost && r.URL.Path == "/api/replay":
+		d.replay(w, r)
+	case r.Method == http.MethodPost && r.URL.Path == "/api/running/dismiss":
+		d.dismissRunning(w, r)
 	case r.Method == http.MethodPost && r.URL.Path == "/api/pause":
 		d.pause(w, r)
 	case r.Method == http.MethodPost && r.URL.Path == "/api/shutdown":
@@ -126,6 +135,12 @@ func (d *Daemon) status(w http.ResponseWriter) {
 	if len(recent) > 0 {
 		last = &recent[0]
 	}
+	running := []RunningAgent{}
+	if d.tracker != nil {
+		if list := d.tracker.Running(); len(list) > 0 {
+			running = list
+		}
+	}
 	writeJSON(w, 200, map[string]any{
 		"ok":       true,
 		"pid":      os.Getpid(),
@@ -135,6 +150,7 @@ func (d *Daemon) status(w http.ResponseWriter) {
 		"queue":    map[string]any{"size": d.tts.QueueLen()},
 		"tts":      d.tts.Status(),
 		"recent":   last,
+		"running":  running,
 		"platform": runtime.GOOS,
 		"agents":   HookStatuses(),
 	})
@@ -206,11 +222,68 @@ func (d *Daemon) event(w http.ResponseWriter, r *http.Request) {
 	}
 	event, skip := Normalize(agent, payload, distro, envelope.Cwd, eventName)
 	if skip != "" {
+		if d.tracker != nil {
+			sid, cwdVal, transcript := extractLifecycleMeta(payload, envelope.Cwd)
+			proj := projectName(cwdVal, distro, d.configAliases())
+			switch skip {
+			case "background-tasks-running":
+				d.tracker.MarkStarted(agent, distro, sid, proj, cwdVal, transcript, 0)
+			case "user-canceled":
+				d.tracker.MarkEnded(agent, distro, sid, proj)
+			}
+		}
 		writeJSON(w, 202, map[string]any{"ok": true, "skipped": skip})
 		return
 	}
+	if event.Kind == "turn_start" {
+		if d.tracker != nil {
+			d.tracker.MarkStarted(event.Agent, event.Distro, event.SessionID, event.Project, event.Cwd, event.Transcript, event.TS)
+		}
+		writeJSON(w, 202, map[string]any{"ok": true, "running": true})
+		return
+	}
+	if event.Kind == "turn_end_silent" || event.Kind == "session_end" {
+		if d.tracker != nil {
+			d.tracker.MarkEnded(event.Agent, event.Distro, event.SessionID, event.Project)
+		}
+		writeJSON(w, 202, map[string]any{"ok": true, "ended": true})
+		return
+	}
+	if d.tracker != nil && event.Kind != "session_start" && event.Kind != "subagent_end" {
+		d.tracker.MarkEnded(event.Agent, event.Distro, event.SessionID, event.Project)
+	}
 	ok, reason := d.announcer.Submit(event)
 	writeJSON(w, 202, map[string]any{"ok": true, "queued": ok, "reason": reason})
+}
+
+func (d *Daemon) configAliases() map[string]string {
+	if d != nil && d.getConfig != nil {
+		return d.getConfig().ProjectAliases
+	}
+	return nil
+}
+
+func extractLifecycleMeta(root map[string]any, fallbackCwd string) (sessionID, cwd, transcript string) {
+	payload := root
+	if p, ok := root["payload"].(map[string]any); ok {
+		if _, hasSession := root["session_id"]; !hasSession {
+			if _, hasCwd := root["cwd"]; !hasCwd {
+				payload = p
+			}
+		}
+	}
+	sessionID = firstString(payload, "session_id", "sessionId", "session-id", "thread_id", "threadId", "thread-id", "conversation_id", "conversationId", "conversation-id")
+	cwd = firstString(payload, "cwd", "workspace", "workspace_path", "working_directory", "project_path", "projectPath", "root")
+	if cwd == "" {
+		if paths, ok := payload["workspacePaths"].([]any); ok && len(paths) > 0 {
+			cwd, _ = paths[0].(string)
+		}
+	}
+	if cwd == "" {
+		cwd = fallbackCwd
+	}
+	transcript = firstString(payload, "transcript_path", "transcriptPath", "transcript-path", "session-file", "transcript")
+	return sessionID, cwd, transcript
 }
 
 func (d *Daemon) notify(w http.ResponseWriter, r *http.Request) {
@@ -244,6 +317,47 @@ func (d *Daemon) test(w http.ResponseWriter, r *http.Request) {
 	}
 	d.tts.Enqueue(body.Text)
 	writeJSON(w, 202, map[string]any{"ok": true, "text": body.Text})
+}
+
+func (d *Daemon) replay(w http.ResponseWriter, r *http.Request) {
+	var body struct {
+		ID   string `json:"id"`
+		Text string `json:"text"`
+	}
+	_ = json.NewDecoder(r.Body).Decode(&body)
+	text := strings.TrimSpace(body.Text)
+	if text == "" && body.ID != "" && d.store != nil {
+		if ev, ok := d.store.FindByID(body.ID); ok {
+			text = strings.TrimSpace(ev.Text)
+			if text == "" {
+				text = strings.TrimSpace(ev.Message)
+			}
+		}
+	}
+	if text == "" {
+		writeJSON(w, 400, map[string]any{"ok": false, "error": "text or valid event id is required"})
+		return
+	}
+	if d.tts != nil {
+		d.tts.Enqueue(text)
+	}
+	writeJSON(w, 202, map[string]any{"ok": true, "text": text})
+}
+
+func (d *Daemon) dismissRunning(w http.ResponseWriter, r *http.Request) {
+	var body struct {
+		Key string `json:"key"`
+	}
+	_ = json.NewDecoder(r.Body).Decode(&body)
+	if strings.TrimSpace(body.Key) == "" {
+		writeJSON(w, 400, map[string]any{"ok": false, "error": "key is required"})
+		return
+	}
+	removed := false
+	if d.tracker != nil {
+		removed = d.tracker.Dismiss(body.Key)
+	}
+	writeJSON(w, 200, map[string]any{"ok": true, "removed": removed})
 }
 
 func (d *Daemon) pause(w http.ResponseWriter, r *http.Request) {
