@@ -106,7 +106,7 @@ func TestUpsertCodexNotifyPreservesMultilineComputerUseAndAvoidsDuplicates(t *te
 
 	input := `model = "deepseek/deepseek-v4-flash"
 notify = [
-    "/Users/yhzhu/.codex/computer-use/Codex Computer Use.app/Contents/SharedSupport/SkyComputerUseClient.app/Contents/MacOS/SkyComputerUseClient",
+    "/Users/demo/.codex/computer-use/Codex Computer Use.app/Contents/SharedSupport/SkyComputerUseClient.app/Contents/MacOS/SkyComputerUseClient",
     "turn-ended",
 ]
 model_provider = "magpie"
@@ -144,7 +144,7 @@ notify = ["keep-nested"]
 	duplicated := `notify = [ "/Applications/Agent Voice Notify.app/Contents/MacOS/Agent Voice Notify", "hook" ]
 model = "deepseek/deepseek-v4-flash"
 notify = [
-    "/Users/yhzhu/.codex/computer-use/Codex Computer Use.app/Contents/SharedSupport/SkyComputerUseClient.app/Contents/MacOS/SkyComputerUseClient",
+    "/Users/demo/.codex/computer-use/Codex Computer Use.app/Contents/SharedSupport/SkyComputerUseClient.app/Contents/MacOS/SkyComputerUseClient",
     "turn-ended",
 ]
 `

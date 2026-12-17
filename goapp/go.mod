@@ -1,4 +1,4 @@
-module github.com/z1x-ai/agent-voice-notify/goapp
+module github.com/yhzhu99/agent-voice-notify/goapp
 
 go 1.27.3
 

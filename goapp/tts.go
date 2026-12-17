@@ -14,7 +14,7 @@ import (
 
 	"github.com/egoist/mygo/audio"
 	_ "github.com/egoist/mygo/audio/mp3"
-	edge_tts "github.com/z1x-ai/agent-voice-notify/goapp/internal/edge"
+	edge_tts "github.com/yhzhu99/agent-voice-notify/goapp/internal/edge"
 )
 
 type TTSStatus struct {
