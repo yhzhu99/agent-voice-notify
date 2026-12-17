@@ -1,85 +1,70 @@
 # Agent Voice Notify — Go / MyGo
 
-Desktop app for local voice notifications when coding agents finish a turn. The settings window is a WebView showing a sidebar-tabbed local console; one Go binary per platform, no Node runtime, no terminal window, no cgo.
+Native desktop app for local voice notifications and live coding-agent status tracking. Built in pure Go with MyGo v0.7.4 (Menu Bar `NSPopover` + native settings window, no Node runtime, no WebView process, no cgo).
 
-## What it does
+## Architecture
 
-- Runs in the tray / menu bar and keeps a settings window backed by the local web console.
-- Receives turn-end events from the app-owned Codex, Claude, Gemini, Antigravity, Copilot, OMP, ZCode and WSL hooks.
-- Deduplicates and coalesces events, then asks DeepSeek `deepseek-flash` for a short Chinese summary. The spoken text is Agent + result; project paths are not read aloud.
-- Speaks the result through Edge TTS, with Windows SAPI / macOS `say` as the offline fallback, to the system default audio output. Bluetooth speakers are routed by the OS; there is no XiaoAI-specific integration.
-- Plays audio through MyGo's pure-Go audio package; no `ffplay` or external player.
-- Stores config and history under `~/.agent-voice-notify/`.
+- **Menu Bar / Tray Popover** (`ui_popover.go`): Left-click opens a native macOS `NSPopover` (Windows floating flyout) with master switch, volume/mute slider, LLM/local summary toggle, 30-min pause/resume, preview, open-at-login toggle, live running agents, and recently finished summaries with one-click replay. Right-click opens a minimal native menu.
+- **Native Settings Window** (`ui_mainwindow.go`): Lazy-created on demand and released on close to keep background RSS minimal and idle CPU at 0%. Covers Notifications & Voice, Summary & Policy, Hooks Integration, and Live Activity & History.
+- **Live Activity Tracker** (`activity.go`): Combines explicit lifecycle start/heartbeat/end hooks with a cached, read-only Codex rollout probe and per-agent stale TTLs.
+- **Local HTTP Daemon** (`daemon.go`): Listens on `127.0.0.1:38472` for hook callbacks (`/api/event`), status (`/api/status`), config patches (`/api/config`), replay (`/api/replay`), dismiss (`/api/running/dismiss`), and an optional embedded browser view (`/`).
+- **Audio & Summary** (`announcer.go`, `summary.go`, `tts.go`): Deduplicates and coalesces turn-end events, generates a concise Simplified Chinese summary via DeepSeek/OpenAI-compatible API or local extraction, and speaks via Edge TTS with Windows SAPI / macOS `say` offline fallback.
+- **Data Storage**: Config and announcement history live under `~/.agent-voice-notify/`.
 
 ## Build
 
 Requires Go 1.27.3 or newer.
 
-```powershell
-cd goapp
-go build -ldflags "-H windowsgui" -o avn.exe .
-```
-
-`-H windowsgui` is required: it is what removes the black console window and detaches the app from any terminal.
-
-The Windows icon and DPI manifest come from `rsrc_windows_amd64.syso`, generated with:
-
-```powershell
-go run github.com/tc-hib/go-winres@latest simply `
-  --icon ..\assets\agent-voice-notify.ico `
-  --manifest gui `
-  --product-name "Agent Voice Notify" `
-  --file-version 0.1.0 --product-version 0.1.0
-```
-
-Or run `..\scripts\build-go.ps1` / `..\scripts\build-go.ps1 -Mac`.
-
-## Run
-
-Double-click `avn.exe`. It starts the daemon in-process, opens the WebView console, and stays in the tray. Closing the window hides it; quitting the terminal that launched it has no effect because the app is a GUI-subsystem binary. The console is also at `http://127.0.0.1:38472/`.
-
-Autostart is registered through MyGo's login item (`HKCU\Software\Microsoft\Windows\CurrentVersion\Run` on Windows, `SMAppService` login item on macOS when run from `.app`). The tray menu can turn it off.
-
-## Hooks
-
-The app owns and repairs its hooks. On startup it checks all supported hooks and installs any that are missing; `avn.exe install` forces a repair.
-
-- Windows: Codex, Claude, Gemini, Antigravity, Copilot, OMP, ZCode
-- Every WSL distro: `~/.local/bin/avn` wrapper plus Codex, Claude, Gemini, Copilot, OMP, Antigravity, Pi and OpenCode. Multiple distros are grouped separately; a single distro hides the redundant distro line.
-- Antigravity: a `Stop` hook under the `"agent-voice-notify"` key in `~/.gemini/config/hooks.json` with `--agent agy --event Stop`, preserving other named hooks.
-- ZCode desktop: a Stop hook in `~/.zcode/cli/config.json` with `--agent zcode`. The Claude hook in `~/.claude/settings.json` is shown by ZCode under 旧版; leave it for Claude and do not import it.
-- `macOS`: local Codex, Claude, Gemini, Antigravity, Copilot, OMP and ZCode hooks only; no WSL group, and the Hooks tab is labeled macOS.
-
-Codex requires one `/hooks` approval after the hook file changes. There is no Magpie Hook in the loop. `avn.exe uninstall` removes the app-installed hooks.
-
-Codex desktop uses the legacy `notify` array in `~/.codex/config.toml`; the installer points it at `avn hook --agent codex ...`, accepts the notify payload as JSON on stdin or as a positional argument, and ignores ephemeral thread-title / session-rename helper turns. Restart Codex desktop after changing it.
-
-## macOS
-
-On macOS, build a universal `.app` bundle and `.dmg` disk image via MyGo (`goapp/mygo.json`):
+### macOS
 
 ```bash
 ./scripts/build-mac.sh                 # darwin/universal (.app + .dmg)
 ./scripts/build-mac.sh darwin/arm64    # Apple Silicon only
 ```
 
-Output is written to `goapp/dist/darwin-universal/`:
-- `Agent Voice Notify.app` (ad-hoc signed locally with `AppIcon.icns` and `Info.plist`)
-- `agent-voice-notify-0.1.0.dmg` (drag-to-Applications disk image)
+Outputs are written under `goapp/dist/<platform>/`:
+- `Agent Voice Notify.app` (ad-hoc signed with `AppIcon.icns`, `Info.plist`, `LSUIElement: true`)
+- `agent-voice-notify-0.1.0*.dmg`
 
-Drag `Agent Voice Notify.app` into `/Applications` before opening it for the first time so installed hook commands point to `/Applications/Agent Voice Notify.app`.
+Move `Agent Voice Notify.app` to `/Applications` before launching so hook commands resolve to `/Applications/Agent Voice Notify.app`.
 
-From Windows, raw cross-compiled binaries can still be produced with `.\scripts\build-go.ps1 -Mac`.
+### Windows
+
+```powershell
+cd goapp
+go build -ldflags "-H windowsgui" -o avn.exe .
+```
+
+`-H windowsgui` removes the console window and detaches the app from any terminal. The Windows icon and DPI manifest come from `rsrc_windows_amd64.syso`. You can also use `..\scripts\build-go.ps1` / `..\scripts\build-go.ps1 -Mac`.
+
+## CLI Subcommands
+
+```bash
+avn status      # Print live daemon JSON status (config, queue, TTS, running agents, hooks)
+avn install     # Idempotently install or repair supported hooks
+avn uninstall   # Remove app-installed hooks while keeping unrelated user hooks
+avn test        # Trigger a test voice notification via the running daemon
+avn hook ...    # Internal hook entrypoint invoked by coding agents
+```
 
 ## Layout
 
-- `main.go` — MyGo app, WebView, tray, hook CLI
+- `main.go` — MyGo app lifecycle, tray, `NSPopover`, lazy main window, hook CLI
+- `ui_theme.go` — Apple/Swiss palette, embedded SVG icons, Retina menu bar template icon, formatters
+- `ui_components.go` — Apple toggle switch, segmented control, breathing status dot, volume/mute control, replay button
+- `ui_popover.go` — Menu Bar `NSPopover` / tray flyout view
+- `ui_mainwindow.go` — Native 4-tab desktop settings and live activity console
+- `activity.go` — Real-time running agent tracker, stale TTL pruning, cached Codex rollout probe
+- `daemon.go` — Local HTTP API (`127.0.0.1:38472`)
+- `normalize.go` — Hook payload normalization, interruption filtering, transcript parsing
+- `announcer.go` / `policy.go` — Deduplication, coalescing, quiet hours, trigger policy
+- `summary.go` — OpenAI-compatible / DeepSeek summary client
+- `tts.go` — Edge TTS, SAPI/`say` fallback, MyGo audio playback
+- `hooks.go` — Idempotent hook installers and status checks
+- `web/index.html` — Optional embedded browser console
 - `mygo.json` — MyGo bundle metadata and macOS `.app` / `.dmg` config
-- `web/index.html` — embedded sidebar-tabbed console
-- `daemon.go` — HTTP API
-- `normalize.go` — hook payload normalisation and transcript reading
-- `announcer.go` / `policy.go` — dedupe, coalesce, wording
-- `summary.go` — DeepSeek summaries
-- `tts.go` — Edge TTS, SAPI/`say` fallback, MyGo audio
-- `hooks.go` — idempotent hook installation
-- `internal/edge` — vendored Edge TTS client with the Sec-MS-GEC v2 token
+- `internal/edge` — Vendored Edge TTS client with Sec-MS-GEC v2 token
+
+## License
+
+MIT — see [`../LICENSE`](../LICENSE).

@@ -1,69 +1,72 @@
 # Agent Voice Notify
 
-Go/MyGo desktop app with an embedded WebView console: when a coding agent finishes a turn, it speaks the agent and a short Chinese summary through the system default audio output. Bluetooth speakers, including a Xiaomi speaker, are ordinary default outputs: Windows routes audio there when connected, with no XiaoAI-specific integration. One Go binary per platform; no Node runtime, no terminal window, no cgo.
+Lightweight pure-Go desktop utility built with [MyGo](https://github.com/egoist/mygo): when a coding agent finishes a turn, it announces the agent and a short Simplified Chinese summary through the system default audio output. One Go binary per platform; no Node runtime, no embedded WebView overhead, no terminal window, no cgo.
+
+Bluetooth speakers (including Xiaomi speakers) work as ordinary system default audio outputs, with no vendor-specific integration required.
+
+## Highlights
+
+- **Menu Bar / Tray Native Popover**: Left-click the menu bar icon (macOS `NSPopover`, Windows floating flyout) for instant access without opening the full settings window; right-click for a minimal quick menu.
+  - **Quick Controls**: Master voice toggle switch, volume slider with one-click mute, summary mode segmented switch (LLM / local), 30-minute pause / instant resume, voice preview, and open-at-login toggle.
+  - **Live Running Agents**: Real-time list of active coding agents (agent label, project name, live elapsed timer, breathing indicator, manual dismiss) with automatic stale expiration so abruptly exited processes never linger.
+  - **Recently Finished Preview**: Compact cards for the latest completed turns with project chip, relative timestamps, concise summary, and one-click voice replay.
+- **Native Desktop Settings Console**: Pure-Go MyGo v0.7.4 UI (lazy-created and released on close for minimal idle memory) with toggle switches, segmented controls, sliders, speech rate (0.5x–2.0x), quiet hours, event state filters, custom OpenAI-compatible summary endpoint, Hooks inspection, and full announcement history. The local HTTP console also remains available at `http://127.0.0.1:38472/`.
 
 ## Run
 
-- **Windows**: build once, then double-click `goapp\avn.exe`. It is a Windows GUI-subsystem binary, so there is no console window and closing any terminal does not stop it. It lives in the tray and registers itself for login startup.
-- **macOS**: run `./scripts/build-mac.sh` to build the universal `.app` bundle and `.dmg` disk image under `goapp/dist/darwin-universal/` (`Agent Voice Notify.app` and `agent-voice-notify-0.1.0.dmg`, ad-hoc signed locally). Drag `Agent Voice Notify.app` into `/Applications` before launching it for the first time so installed hook commands point to `/Applications/Agent Voice Notify.app`.
-
-The window shows a sidebar-tabbed console served locally by the daemon: notification & voice controls (on/off, pause, volume, speech rate 0.5x–2.0x, preview), announcement & DeepSeek summary settings (verbosity, trigger, API key with show/hide toggle), agent Hooks status, and recent announcements. The same page is available at `http://127.0.0.1:38472/`.
+- **macOS**: Run `./scripts/build-mac.sh` (or `./scripts/build-mac.sh darwin/arm64`) to build `Agent Voice Notify.app` and `.dmg` under `goapp/dist/`. Drag `Agent Voice Notify.app` into `/Applications` before launching it for the first time so installed hook commands point to `/Applications/Agent Voice Notify.app`.
+- **Windows**: Build with `.\scripts\build-go.ps1` and launch `goapp\avn.exe`. It is a Windows GUI-subsystem binary (`-H windowsgui`), lives in the notification tray, and registers itself for login startup.
 
 ## Build
 
 Requires Go 1.27.3+.
 
+```bash
+./scripts/build-mac.sh                # macOS universal .app + .dmg
+./scripts/build-mac.sh darwin/arm64   # Apple Silicon .app + .dmg
+```
+
 ```powershell
 .\scripts\build-go.ps1          # Windows GUI binary
-.\scripts\build-go.ps1 -Mac     # also cross-compile macOS arm64/amd64
+.\scripts\build-go.ps1 -Mac     # also cross-compile macOS arm64/amd64 binaries
 ```
 
-```bash
-./scripts/build-mac.sh          # macOS universal .app + .dmg (or pass darwin/arm64)
-```
+Architecture and layout details: [`goapp/README.md`](goapp/README.md).
 
-Details: [`goapp/README.md`](goapp/README.md).
-
-## Update
+## Update (Windows)
 
 ```powershell
 .\scripts\update.ps1
 ```
 
-It stops `avn.exe` (the build cannot overwrite a running exe), rebuilds, and starts it again. The autostart entry and the app hook command path do not change.
+Stops `avn.exe`, rebuilds, and relaunches it while preserving autostart and hook paths.
 
-## Hooks
+## Hooks & Live Activity Tracking
 
-The app owns the hooks; Magpie is not used. On startup it checks every supported hook and runs a repair install if any is missing. `goapp\avn.exe install` forces the repair and prints all statuses.
+The app owns its hooks idempotently (unchanged files are never rewritten) and repairs missing entries on startup. Run `avn install` to force a repair and print statuses, or `avn uninstall` to remove app-installed hooks while preserving all unrelated user hooks.
 
-- Windows: Codex, Claude, Gemini, Antigravity, Copilot, OMP, ZCode
-- Every WSL distro: `~/.local/bin/avn` wrapper plus Codex, Claude, Gemini, Copilot, OMP, Antigravity, Pi and OpenCode. With more than one distro the Hooks tab groups by distro; with one the distro line is omitted.
-- Antigravity: a `Stop` hook under the `"agent-voice-notify"` key in `~/.gemini/config/hooks.json` (`--agent agy --event Stop`), preserving any other named hooks in that file.
-- ZCode desktop: a `Stop` hook in `~/.zcode/cli/config.json` with `--agent zcode`. ZCode may also list the Claude hook from `~/.claude/settings.json` under 旧版; that one belongs to Claude Code. Do not import it, or ZCode will run a second, Claude-labelled hook.
-- macOS: Codex, Claude, Gemini, Antigravity, Copilot, OMP and ZCode at the local home directory. There is no WSL group on macOS; the Hooks tab is labeled `macOS`.
+| Agent | Local Config | Live Status Mechanism |
+| :--- | :--- | :--- |
+| **Antigravity (`agy`)** | `~/.gemini/config/hooks.json` (`"agent-voice-notify"` key) | `PreInvocation` (start + step heartbeat) & `Stop` |
+| **Claude Code** | `~/.claude/settings.json` | `UserPromptSubmit`, `Stop`, `SessionEnd` |
+| **Codex** | `~/.codex/hooks.json` & `~/.codex/config.toml` | `Stop` / `notify` + read-only rollout probe (`~/.codex/sessions`) |
+| **Gemini CLI** | `~/.gemini/settings.json` | `BeforeAgent` & `AfterAgent` |
+| **Copilot CLI** | `~/.copilot/hooks/agent-voice-notify.json` | `userPromptSubmitted` & `agentStop` |
+| **OMP** | `~/.omp/agent/hooks/post/agent-voice-notify.ts` | `agent_start`, `turn_start`, `agent_end`, `session_stop` |
+| **Pi** | `~/.pi/agent/extensions/agent-voice-notify.ts` (when `~/.pi/agent` exists) | `agent_start`, `turn_start`, `agent_end`, `agent_settled` |
+| **OpenCode (WSL)** | `~/.config/opencode/plugins/agent-voice-notify.js` | `session.status` (`busy`) & `session.idle` |
+| **ZCode** | `~/.zcode/cli/config.json` | `Stop` |
 
-Codex invalidates hook trust after `hooks.json` changes: open Codex, run `/hooks`, approve the entries, then restart. The app is the single hook owner, so there is no second Magpie Hook to keep in sync. `goapp\avn.exe uninstall` removes the app-installed hooks.
+- **Windows + WSL**: Installs `~/.local/bin/avn` and agent hooks across every non-Docker WSL distro.
+- **Codex Safety**: `hooks.json` keeps only the existing `Stop` handler (preserving `/hooks` trust), and `config.toml` preserves multiline Codex Computer Use `notify` entries by chaining via `--previous-notify`. Codex desktop ephemeral thread-title / session-rename helper turns are filtered out automatically.
+- **Interrupted Turns**: Aborted, interrupted, and canceled turns stay silent and immediately clear the running indicator.
 
-Codex desktop currently runs the legacy `notify` entry in `~/.codex/config.toml`, not the new `.codex/hooks.json` Stop hook. The installer points `notify` at `avn.exe hook --agent codex ...` (or the `.app` executable on macOS) and automatically ignores ephemeral thread-title / session-rename helper turns; fully restart Codex desktop after changing it.
+## Summary & TTS
 
-Interrupted, aborted, and canceled turns are silent, regardless of the notification trigger or verbosity. The app checks lifecycle metadata and the matching turn in the transcript, so an interruption cannot announce an older assistant reply as completed. For Codex legacy notifications that omit the transcript path, it finds the rollout by thread ID under `$CODEX_HOME/sessions` (default `~/.codex/sessions`; WSL uses that distro's home). If neither cancellation metadata nor a readable transcript is available, the app cannot infer cancellation from reply text alone.
+- OpenAI-compatible Chat Completions summarization (default DeepSeek `deepseek-flash`, ≤90 Simplified Chinese characters) or instant local first-sentence extraction.
+- Configuration and API keys are stored locally in `~/.agent-voice-notify/config.json` (`%USERPROFILE%\.agent-voice-notify\config.json` on Windows).
+- Edge TTS is primary; Windows SAPI or macOS `say` is the offline fallback. Audio playback uses MyGo's pure-Go audio package.
 
-Codex desktop's background task-title and retrieval-description generation is also silent: replies consisting of a JSON object with a nonempty string `title` and optional string `description` are ignored before summarization or speech. Ordinary prose about titles/summaries, JSON results with additional fields, and other agents' replies are unaffected.
+## License
 
-## Summary and TTS
-
-- DeepSeek `deepseek-flash` generates a ≤90-character summary. The prompt explicitly requires Simplified Chinese even when the work log is English.
-- The API key is stored locally in `~/.agent-voice-notify/config.json` (`%USERPROFILE%\.agent-voice-notify\config.json` on Windows) and can be viewed or hidden in the settings window.
-- Edge TTS is primary; Windows SAPI or macOS `say` is the offline fallback. Audio plays through MyGo's pure-Go audio package.
-
-## WSL and magpie-image
-
-If WSL Codex reports a `magpie-image` configuration error, do not use the Windows stdio executable there. Use the HTTP MCP endpoint:
-
-```toml
-[mcp_servers.magpie-image]
-url = "http://127.0.0.1:3425/mcp/run/magpie-image"
-tool_timeout_sec = 660
-```
-
-WSL mirrored networking reaches the Windows magpie gateway. The image provider is magpie's `medx` provider; the key is the one configured in magpie.
+Released under the [MIT License](LICENSE).

@@ -1,7 +1,7 @@
 {
   "name": "Agent Voice Notify",
   "slug": "agent-voice-notify",
-  "identifier": "ai.z1x.agent-voice-notify",
+  "identifier": "io.yhzhu99.agent-voice-notify",
   "version": "0.1.0",
   "icon": "resources/icon.png",
   "macos": {
