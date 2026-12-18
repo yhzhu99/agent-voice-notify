@@ -121,6 +121,19 @@ func (a *appState) getConfig() Config {
 	return a.cfg
 }
 
+func shouldSilenceAudio(cfg Config) bool {
+	return !cfg.Enabled || paused(cfg) || math.Round(cfg.Volume) <= 0
+}
+
+func (a *appState) stopSpeech() {
+	if a.announcer != nil {
+		a.announcer.ClearPending()
+	}
+	if a.tts != nil {
+		a.tts.Stop()
+	}
+}
+
 func (a *appState) setConfig(cfg Config) {
 	a.mu.Lock()
 	a.cfg = cfg
@@ -133,6 +146,9 @@ func (a *appState) setConfig(cfg Config) {
 	a.draftQuietStart = cfg.QuietHours.Start
 	a.draftQuietEnd = cfg.QuietHours.End
 	a.mu.Unlock()
+	if shouldSilenceAudio(cfg) {
+		a.stopSpeech()
+	}
 	a.updateTrayAppearance()
 	a.invalidateAll()
 }
@@ -147,6 +163,9 @@ func (a *appState) updateConfig(mutate func(*Config), debounce bool, toast strin
 	}
 	a.mu.Unlock()
 
+	if shouldSilenceAudio(cfg) {
+		a.stopSpeech()
+	}
 	if debounce {
 		a.scheduleSave()
 	} else {
@@ -876,6 +895,7 @@ func runApp() {
 	state := newAppState()
 	mygo.App.OnBeforeQuit(func(*mygo.QuitEvent) {
 		state.quitting.Store(true)
+		state.stopSpeech()
 		state.flushSave()
 		state.updateLiveTicker()
 		if state.daemon != nil {

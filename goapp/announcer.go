@@ -60,6 +60,16 @@ func (a *Announcer) Submit(event Event) (bool, string) {
 	return true, ""
 }
 
+func (a *Announcer) ClearPending() {
+	a.mu.Lock()
+	if a.timer != nil {
+		a.timer.Stop()
+		a.timer = nil
+	}
+	a.pending = nil
+	a.mu.Unlock()
+}
+
 func (a *Announcer) flush() {
 	a.mu.Lock()
 	events := a.pending
@@ -97,12 +107,27 @@ func (a *Announcer) flush() {
 		wg.Wait()
 	}
 
-	text := buildText(active, cfg, summaries)
+	// Re-check policy after async LLM summarization so disabling/pausing mid-flight
+	// never emits a delayed announcement.
+	cfg = a.getConfig()
+	var stillActive []Event
+	var stillSummaries []string
+	for i, event := range active {
+		if ok, _ := ShouldSpeak(event, cfg, time.Now()); ok {
+			stillActive = append(stillActive, event)
+			stillSummaries = append(stillSummaries, summaries[i])
+		}
+	}
+	if len(stillActive) == 0 {
+		return
+	}
+
+	text := buildText(stillActive, cfg, stillSummaries)
 	a.tts.Enqueue(text)
-	for i := range active {
-		active[i].Text = text
-		active[i].Speech = "queued"
-		stored := a.store.Add(active[i])
+	for i := range stillActive {
+		stillActive[i].Text = text
+		stillActive[i].Speech = "queued"
+		stored := a.store.Add(stillActive[i])
 		if a.onEvent != nil {
 			a.onEvent(stored)
 		}
